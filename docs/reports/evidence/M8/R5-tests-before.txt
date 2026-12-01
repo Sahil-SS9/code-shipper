@@ -1,0 +1,59 @@
+FEFFE..
+======================================================================
+ERROR: test_an_unfinished_observe_review_produces_no_payload (tests.test_observe_writes_nothing.ObserveWritesNoCheckTests.test_an_unfinished_observe_review_produces_no_payload)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_observe_writes_nothing.py", line 34, in test_an_unfinished_observe_review_produces_no_payload
+    self.assertIsNone(request.as_payload())
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "~/repos/code-shipper-wave-2/code_shipper/review/check.py", line 153, in as_payload
+    assert_not_a_pass(conclusion, complete=self.complete, state=self.state)
+  File "~/repos/code-shipper-wave-2/code_shipper/review/check.py", line 130, in assert_not_a_pass
+    raise CheckRefused("observe_writes_no_check", f"{state} must write no check")
+code_shipper.review.check.CheckRefused: observe_writes_no_check: observe must write no check
+
+======================================================================
+ERROR: test_the_reporter_sends_nothing_for_an_unfinished_observe_review (tests.test_observe_writes_nothing.ObserveWritesNoCheckTests.test_the_reporter_sends_nothing_for_an_unfinished_observe_review)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_observe_writes_nothing.py", line 38, in test_the_reporter_sends_nothing_for_an_unfinished_observe_review
+    self.assertIsNone(instance.write_check(pr=1, head_sha="abc", observed_head="abc",
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/repos/code-shipper-wave-2/code_shipper/broker/roles.py", line 471, in write_check
+    payload = request.as_payload(external_id=f"{self.repo}#{pr}")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/repos/code-shipper-wave-2/code_shipper/review/check.py", line 153, in as_payload
+    assert_not_a_pass(conclusion, complete=self.complete, state=self.state)
+  File "~/repos/code-shipper-wave-2/code_shipper/review/check.py", line 130, in assert_not_a_pass
+    raise CheckRefused("observe_writes_no_check", f"{state} must write no check")
+code_shipper.review.check.CheckRefused: observe_writes_no_check: observe must write no check
+
+======================================================================
+FAIL: test_an_unfinished_observe_review_produces_no_conclusion (tests.test_observe_writes_nothing.ObserveWritesNoCheckTests.test_an_unfinished_observe_review_produces_no_conclusion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_observe_writes_nothing.py", line 29, in test_an_unfinished_observe_review_produces_no_conclusion
+    self.assertIsNone(conclusion_for("observe", complete=False),
+AssertionError: 'action_required' is not None : observe must write no check, finished or not
+
+======================================================================
+FAIL: test_an_unknown_state_is_still_refused (tests.test_observe_writes_nothing.ObserveWritesNoCheckTests.test_an_unknown_state_is_still_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_observe_writes_nothing.py", line 46, in test_an_unknown_state_is_still_refused
+    with self.assertRaises(CheckRefused) as caught:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CheckRefused not raised
+
+======================================================================
+FAIL: test_the_empty_state_is_silent_when_unfinished_too (tests.test_observe_writes_nothing.ObserveWritesNoCheckTests.test_the_empty_state_is_silent_when_unfinished_too)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_observe_writes_nothing.py", line 43, in test_the_empty_state_is_silent_when_unfinished_too
+    self.assertIsNone(conclusion_for("empty", complete=False))
+AssertionError: 'action_required' is not None
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.001s
+
+FAILED (failures=3, errors=2)

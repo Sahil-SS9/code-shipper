@@ -1,13 +1,19 @@
 # HANDOFF — building Code-Shipper
 
+CURRENT WORK: none scheduled. Wave 2 is complete as v2 (M8–M11b); the next work is v3, not yet scheduled
+(see `ROADMAP.md`). Phases come from the build plan (kept locally by the owner, not in this repository). The rules below still bind;
+Wave 2 added its own (Step 0 premise check, `scripts/local-ci.sh` as the gate, invariant
+tests on every head). The v1 wave (Phases 0–7) is complete; the Phase 0 notes below are history.
+
 BUILD APPROVED 24/11/2026. The owner approved the CLI/TUI/Desktop wireframes (`docs/ux/`), and
-this file is the pinned handoff. Start with Phase 0; its first task and checkpoints are in
-`~/handoffs/code-shipper/container-hermes-proof.md`. REVISION-2 is consolidated into the
+this file is the pinned handoff. The v1 wave started with Phase 0, whose first task and checkpoints are
+in `~/handoffs/code-shipper/container-hermes-proof.md`. REVISION-2 is consolidated into the
 canonical docs, so read them rather than the addendum; `REVISION-2.md` stays as the audit trail.
 
 You are a coding agent building Code-Shipper from this spec pack. Read this file first, then in
 order: `docs/decisions.md` (binding), `docs/prd.md`, `docs/architecture.md`,
-`docs/tech-spec.md`, `docs/build-plan.md`, `docs/reports/` (spike evidence), `docs/research/`,
+`docs/tech-spec.md`, the build plan (kept locally by the owner, not in this repository), `docs/reports/` (spike evidence),
+`docs/research/`,
 `docs/adr/`.
 
 ## What it is
@@ -19,8 +25,12 @@ repository approval policy, with Hermes Agent as the first deep integration. Hum
 
 1. Do ONE build-plan phase per session, then stop and write `docs/reports/M<n>-REPORT.md`.
    Wait for a GO before the next phase.
-2. Start with Phase 0. Phase 1 does not start until the M0 report is reviewed.
-3. No remote push, no `gh repo create`, no catalog PR, no publishing anywhere. Commit locally.
+2. Phases run in the order the build plan gives. The next phase does not start until the previous
+   report is reviewed and a GO is given.
+3. Wave 2: work in the worktree `~/repos/code-shipper-wave-2` on `feature/wave-2`, and push
+   that branch after each commit that passes the gate. Never push `main`, merge, force-push, tag, or
+   open/merge a PR; the owner merges to `main`. No `gh repo create`, no catalog PR, no publishing.
+   Commits are authored and committed as `Sahil Saghir <218421507+Sahil-SS9@users.noreply.github.com>`.
 4. Licence is MIT (decisions D9); the `LICENSE` file is in place. Set `license = "MIT"` in
    `pyproject.toml` when you create it. Copied third-party code needs attribution (rule 10).
 5. Never install, enable or configure the plugin in the live Hermes (`~/.hermes`). Use an
@@ -39,8 +49,8 @@ repository approval policy, with Hermes Agent as the first deep integration. Hum
 11. Work directly in this repo: no kanban cards. Small-to-medium commits, one logical change
     each, tests in the same commit as the code. Run tests before every commit and quote the
     real output in your report; red tests mean the commit does not count. Within a phase, stop
-    at each named checkpoint for Kensei to review; the first task's checkpoints are in
-    `~/handoffs/code-shipper/container-hermes-proof.md`.
+    at each named checkpoint for Kensei to review. In Wave 2 each phase is one checkpoint: stop after
+    its report.
 
 ## Machine state (verified 24/11/2026 on the build machine, user `kensei`)
 
@@ -73,5 +83,19 @@ pinned upstream; test in an isolated `HERMES_HOME`.
 
 ## Report
 
-Use the template in `docs/build-plan.md`. Reply with: verdict, 3–5 bullets, commit SHA and the
+Use this template for `docs/reports/M<n>-REPORT.md`. Reply with: verdict, 3–5 bullets, commit SHA and the
 report path.
+
+```
+# M<n> report
+Verdict: READY FOR REVIEW | BLOCKED
+Commit: <full sha>
+Step 0: HEAD at start <sha>; symbols found (grep quoted); RED still red at start: yes/no
+Invariants: test_never_merges + test_check_role unmodified on HEAD: <quoted result>
+Gate items:
+- <item>: VERIFIED | PARTIAL | NOT DONE — evidence: <path>
+Deviations from spec (with reason):
+Open risks:
+Owner questions:
+Plain-English summary (≤ 8 lines):
+```

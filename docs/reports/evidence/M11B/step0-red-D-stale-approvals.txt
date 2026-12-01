@@ -1,0 +1,3 @@
+reviews: alice and bob both APPROVED on commit aaaaaaaa; the pull request head is bbbbbbbb
+host.approvals() -> ['alice', 'bob']
+VERDICT: DEFECT (RED) — two approvals on an earlier commit count as current

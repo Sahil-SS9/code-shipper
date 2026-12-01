@@ -1,0 +1,25 @@
+M9 Step 0 — premise, before any change
+======================================
+
+Phase start (pushed head of the previous session): 4d1a53c1364b5ab736d7f926c6b0171636959bed
+Branch: feature/wave-2 in ~/repos/code-shipper-wave-2
+Evidence interpreter: Python 3.12 (3.11 and 3.13 are also gate evidence; plain python3 is 3.14.9 and
+scripts/run_tests.sh refuses it on purpose)
+
+Scope read from the handoff:
+  F  the M8 follow-up (truncated coverage makes a run incomplete; README exit codes stay true)
+  D  M9 item 1 — decision record per run, atomic, in the state directory
+  D  M9 item 2 — gate function, pure, using review/check.py's states
+  D  M9 item 3 — cache hit requires level, scope and policy revision
+
+What already existed (searched, not assumed):
+  code_shipper/review/cache.py        get/put keyed on (repo, head_sha); entry has no level or scope
+  code_shipper/review/check.py        STATE_CONCLUSIONS with 10 states; conclusion_for refuses unknown
+  code_shipper/review/engine.py       covered_paths / truncated_paths (M8); truncated_paths used
+                                      patch.display_path while covered_paths used patch.path
+  code_shipper/review/service.py      cache.get() called before the path filter and the ancestry guard
+  code_shipper/review/state.py        ReviewStore(root); no decision record anywhere in the tree
+  code_shipper/review/decision.py     did not exist
+  decision-record path                did not exist
+
+RED captured before each change, through the existing path (see the F/C/D/G files here).

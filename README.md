@@ -21,8 +21,8 @@ across agent harnesses (Hermes, Claude Code, Codex, OpenCode, or a direct model 
   credential, every write goes through a broker whose allowlist has no merge operation, and no
   surface offers a merge button. A person merges.
 - **Approvals**: a policy file in your repo (`.code-shipper/approvals.yml`) says how many people
-  must approve which paths. Observe mode first. Letting the agent approve low-risk changes is an
-  opt-in flag, off by default, and needs a separate approver identity.
+  must approve which paths. Observe mode first. The agent itself never approves in v2; letting it
+  approve low-risk changes is planned for v3, opt-in, off by default, with a separate approver identity.
 - **Triggers**: `/ship` (or `code-shipper ship`) on your current change, or opt-in polling of
   chosen pull requests while you run it.
 
@@ -120,15 +120,15 @@ Two things that surprise people on a second run, both correct:
 - **The exit code describes this run, not the pull request.** `important open across the whole PR: 2` is the
   line that tells you the PR state.
 
-**3. Post for real.** Drop `--dry-run` and add a token that can comment on the repository:
+**3. Post for real.** Add a token that can comment on the repository, and let a push trigger the review:
 
 ```
-$ export GITHUB_TOKEN=...        # a fine-grained token with Issues: write on that repo
-$ python3 -m code_shipper.cli watch <pr> --repo owner/name
+$ export CODE_SHIPPER_GITHUB_TOKEN=...   # a fine-grained token with Issues: write on that repo
+$ python3 -m code_shipper.cli poll <pr> --repo owner/name --minutes 30
 ```
 
-`watch` is the posting path. `review` computes and stores; it does not comment on GitHub, and says so.
-Nothing ever approves and nothing ever merges — on any surface, including the API behind the plugin.
+`poll` posts each review as the head moves (its first round only sets the baseline); `review` never
+comments, and `watch` posts only its "needs you" comment. Nothing ever approves and nothing ever merges.
 
 **4. See the board.**
 
@@ -187,7 +187,7 @@ py -3 -m unittest discover -s tests -t . -q
 
 | Platform | Unit tests | A real contained fix run |
 |---|---|---|
-| Linux | **yes** — 1585 tests, 3.11 / 3.12 / 3.13, run locally | yes |
+| Linux | **yes** — 1789 tests, 3.11 / 3.12 / 3.13, run locally | yes |
 | macOS | **last passed on CI at `ccfbefa`; untested since** | no |
 | Windows | **last passed on CI at `ccfbefa`; untested since** | no |
 
@@ -231,6 +231,9 @@ Every command that reports a review result uses the same four codes, so a wrappe
 result: it can be retried, and treating it as either success or error would be wrong in opposite
 directions. `code-shipper --help` prints the same list.
 
+A pull request too large for one prompt exits **3**, not 0: the diff is cut at `MAX_DIFF_CHARS`, the files
+past the cut are named as truncated, and a review that could not read the whole change has not finished.
+
 ## Protect your default branch
 
 **Do this before you let Code-Shipper fix anything on a repository you care about.**
@@ -253,6 +256,66 @@ Two rules:
 The defence does not rely on a token being unable to merge. It relies on the token never reaching the
 agent, and on your branch rules deciding what happens if one ever did.
 
+### Publish the review result as a commit status
+
+Code-Shipper can publish its decision as a GitHub **commit status** with the fixed context
+`code-shipper/review`, so a branch-protection rule can require it. A commit status, not a check run:
+GitHub accepts check runs only from a GitHub App, and Code-Shipper uses a personal token.
+
+What the status says — and it is always the same answer the saved decision gives:
+
+| The review | Status | Description |
+|---|---|---|
+| a confirmed or still-open important finding | `failure` | how many findings to fix |
+| finished, nothing to act on | `success` | names any approvals your rules still need; never claims approval |
+| unfinished (cut off, unresolved, out of time) | `error` | why it did not finish |
+| observe mode | nothing written | — |
+
+Publishing is **off by default and opt-in per repository**, because a required status blocks merges:
+
+```
+code-shipper review-status 25 --repo owner/name              # print the exact payload, write nothing
+code-shipper review-status 25 --repo owner/name --post       # write it, then read it back
+code-shipper review-status 25 --repo owner/name --enable     # let `poll` publish it each round
+```
+
+`poll` publishes from wherever **it** runs, once per reviewed head. If polling stops, a required status goes
+stale or missing — and a missing required status blocks merging. That is the intended direction: it fails
+closed, not open. If you want the gate to clear without a human watching, run `poll` somewhere that stays up.
+
+Two writes on one head are the same status with a new state, not two statuses: the context is fixed, and a
+combined status is the latest per context. Retrying is therefore safe, and a status written for a head the
+pull request has moved past is refused rather than published.
+
+### Require your approval rules as their own status
+
+The review status cannot be the approval gate. A pull request can be review-clear and still need two
+reviewers, and a branch rule can only require a *status* — so the approval rules get their own context,
+`code-shipper/approvals`, published through the same token and the same opt-in.
+
+| The approval rules | Status | Description |
+|---|---|---|
+| met, and the evaluation finished | `success` | `Approvals met · 2 of 2` |
+| not met | `failure` | `Approvals needed · 1 of 2 (1 more required)` |
+| blocked as it stands (its own policy edited, a draft, a label) | `failure` | the reason |
+| could not be evaluated (bad policy, unreadable base) | `error` | the reason, and never a pass |
+| no approvals policy in the repository at all | nothing written | — |
+| policy in observe mode | nothing written | — |
+
+The third row is the one that matters in practice: a green approvals status with approvals outstanding is the
+defect this status exists to prevent, so it is unreachable rather than merely unlikely.
+
+Two rules decide what counts as an approval, and both are needed:
+
+- the reviewer's **latest** review wins, so approving and then requesting changes is not an approval; and
+- the approval must be on the pull request's **current head**. An approval given three pushes ago is an opinion
+  about an earlier tree. It is not counted, and the status comment names it — "Also approved on an earlier
+  commit, not counted for this head: alice" — so the count does not look wrong to the person who approved.
+
+`review-status` prints both payloads from the real evaluation and says which of the two, and `--post` refuses to
+write either from counts typed on the command line: `--approvals-have/--approvals-needed` are a printed preview
+for when a policy cannot be read, not evidence.
+
 Surfaces: a scriptable CLI, a terminal board and a Hermes Desktop page share one state and action
 service. All three read the **stored review state** for a pull request — the same state `review`, `poll`
 and `watch` write. Nothing draws sample data unless you ask for it with `--demo`, and then every surface
@@ -272,9 +335,10 @@ there is no separate Hermes Desktop panel — the desktop surface is the HTML pa
 the terminal board. That is a deliberate scope line, not an omission: a second UI inside the Hermes
 desktop would be a second place holding presentation logic.
 
-`code-shipper review` reviews and **stores** the result without commenting on GitHub; `watch` and `poll`
-are the posting path and post the same review. `code-shipper fix` without `--dry-run` prints the plan and
-directs you to `watch`, which owns the round, the budget and the stop signal rather than duplicating them.
+`code-shipper review` reviews and **stores** the result without commenting on GitHub; `poll` is the
+posting path and posts each review as the head moves. `code-shipper fix` without `--dry-run` prints the plan
+and directs you to `watch`, which owns the round, the budget and the stop signal rather than duplicating
+them.
 
 Roadmap: [`ROADMAP.md`](ROADMAP.md) — what ships, and why merging, approving and a Desktop panel are
 deliberate non-goals rather than gaps.
@@ -324,12 +388,11 @@ your change already touches may be edited, and nothing is staged, committed or p
 
 | File | What it holds |
 |------|---------------|
-| `docs/HANDOFF.md` | Start here if you are building it |
+| `docs/HANDOFF.md` | Start here if you are building it: build rules and the phase report template (the build plan is kept locally by the owner, not in this repository) |
 | `docs/decisions.md` | Owner decisions (binding), research facts, proposed defaults |
 | `docs/prd.md` | Problem, users, requirements, metrics, risks |
 | `docs/architecture.md` | C4 diagrams, flows, trust boundaries |
 | `docs/tech-spec.md` | Interfaces, numbers, policy grammar, broker, tests |
-| `docs/build-plan.md` | Phases, gates, report template |
 | `docs/REVISION-2.md` | Revision 2 body, retained as audit trail (folded into the docs above) |
 | `docs/reports/` | Spike evidence, including the rootless containment probe |
 | `docs/adr/` | Architecture decision records |

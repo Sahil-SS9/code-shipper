@@ -34,6 +34,19 @@ def _list(items: tuple[str, ...] | list[str]) -> str:
     return ", ".join(f"`{item}`" for item in items) if items else "none"
 
 
+def _stale_note(facts: Facts) -> list[str]:
+    """The approvals that were given on an earlier commit, so the count does not look wrong.
+
+    Not a warning and not a failure: a person approved, and then the pull request changed under them. Saying so
+    is the difference between "why does it say 1 when two people approved" and "because the code moved".
+    """
+    stale = tuple(getattr(facts, "stale_approvals", ()) or ())
+    if not stale:
+        return []
+    who = _list(list(stale))
+    return ["", f"Also approved on an earlier commit, not counted for this head: {who}."]
+
+
 def render(verdict: Verdict, *, facts: Facts, policy: Policy | None) -> Comment:
     """The comment body for this verdict."""
     lines = [MARKER, "## Approvals", ""]
@@ -48,22 +61,25 @@ def render(verdict: Verdict, *, facts: Facts, policy: Policy | None) -> Comment:
 
     if verdict.observe_only:
         lines += [
-            f"**Observe only.** {verdict.present} approval(s) present; "
+            f"**Observe only.** {verdict.present} approval(s) present for this head; "
             f"{verdict.required} would be required.",
             "",
             "This policy is not blocking anything yet.",
         ]
+        lines += _stale_note(facts)
         return Comment(body="\n".join(lines), state="observe")
 
     if verdict.satisfied:
-        lines += [f"**Approved.** {verdict.present} of {verdict.required} required approval(s)."]
+        lines += [f"**Approved.** {verdict.present} of {verdict.required} required approval(s) on this head."]
         if verdict.required == 0:
             lines += ["", "No rule requires an approval for the files in this pull request."]
+        lines += _stale_note(facts)
         return Comment(body="\n".join(lines), state="approved")
 
     needed = max(0, verdict.required - verdict.present)
     lines += [
-        f"**{needed} more approval(s) needed.** {verdict.present} of {verdict.required} present.",
+        f"**{needed} more approval(s) needed.** {verdict.present} of {verdict.required} present "
+        f"for this head.",
         "",
     ]
 
@@ -91,6 +107,7 @@ def render(verdict: Verdict, *, facts: Facts, policy: Policy | None) -> Comment:
         "Approval must come from a reviewer, not from this tool. Code-Shipper never approves a pull "
         "request.",
     ]
+    lines += _stale_note(facts)
     return Comment(body="\n".join(lines), state="pending")
 
 

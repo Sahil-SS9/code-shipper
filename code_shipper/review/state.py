@@ -102,11 +102,23 @@ class ReviewStore:
     """Persistence for review state. One file per (repo, pr), under the state dir."""
 
     def __init__(self, root: str | os.PathLike[str]) -> None:
-        self.root = Path(root) / "review-state"
+        # `base` is the state directory itself; `root` is this store's own subdirectory. The decision
+        # record (M9) lives beside this store, not inside it, and needs the same base — passing `root`
+        # would nest it under review-state/ and make two stores disagree about where state lives.
+        self.base = Path(root)
+        self.root = self.base / "review-state"
 
-    def _path(self, repo: str, pr: int) -> Path:
+    def path(self, repo: str, pr: int) -> Path:
+        """Where this pull request's state lives.
+
+        Public because a user-facing message has to name the file it wrote. A path a message cannot name is a
+        path the message has to describe vaguely, which is how "no review state was stored" survived M8.
+        """
         safe = repo.replace("/", "__")
         return self.root / f"{safe}-{int(pr)}.json"
+
+    def _path(self, repo: str, pr: int) -> Path:
+        return self.path(repo, pr)
 
     def load(self, repo: str, pr: int) -> ReviewState:
         """The stored state, or a fresh one.

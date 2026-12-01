@@ -136,6 +136,18 @@ def apply_verdicts(findings: list[Finding], verdicts: list[Verdict]) -> list[Fin
     return [f for f in findings if f.id in confirmed]
 
 
+def unverdicted(findings: list[Finding], verdicts: list[Verdict]) -> list[Finding]:
+    """The findings the verifier said nothing about.
+
+    ``unsure`` and ``refuted`` are decisions and are *not* returned here. Silence is not a decision: a
+    verifier that answers ``{"verdicts": []}`` used to look exactly like a finished verification, so a run
+    with three unjudged findings reported itself complete and exited 0 (measured at 4dfdd4a). Dropping the
+    finding stays the safe direction — it is never posted — but the run must record that it did not finish.
+    """
+    decided = {v.id for v in verdicts}
+    return [f for f in findings if f.id not in decided]
+
+
 def parse_verdicts(payload: dict) -> list[Verdict]:
     """Read verdicts from harness output, ignoring entries that are malformed."""
     out: list[Verdict] = []
@@ -154,6 +166,7 @@ __all__ = [
     "Finding",
     "Verdict",
     "apply_verdicts",
+    "unverdicted",
     "batch",
     "build_prompt",
     "parse_verdicts",

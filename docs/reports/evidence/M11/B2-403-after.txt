@@ -1,0 +1,7 @@
+............................status written but reads back as 'success', not 'failure'
+.status written but 'code-shipper/review' is not on aaaaaaaa; it may be an older status than this write
+..................................................
+----------------------------------------------------------------------
+Ran 79 tests in 0.026s
+
+OK

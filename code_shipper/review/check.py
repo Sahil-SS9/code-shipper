@@ -43,6 +43,9 @@ NO_CHECK_STATES = frozenset({"observe", "empty"})
 STATE_CONCLUSIONS: dict[str, str | None] = {
     "reviewing": "action_required",      # in flight: not a pass while it runs
     "findings": "failure",
+    # A finished review with nothing to act on. Named `clear` rather than borrowing `approvals-satisfied`,
+    # which asserts something about human approvals that this state knows nothing about (M9).
+    "clear": "success",
     "incomplete": "action_required",
     "approvals-blocked": "success",      # the review is complete; approvals are a human gate
     "approvals-satisfied": "success",
@@ -100,19 +103,22 @@ def conclusion_for(state: str, *, complete: bool) -> str | None:
 
     `complete` is passed separately rather than inferred, because the projection's state is a rendered
     summary and this decision must not depend on the summary being right. An incomplete review wins over
-    whatever the state says.
+    whatever the state says — *except* in a no-check state, where the answer is silence either way.
+
+    The order matters and was wrong twice. Testing `complete` first made observe mode write
+    `action_required` whenever a run did not finish — a check for a rule that is not enforced (measured at
+    4dfdd4a). And a state outside the mapping must be refused before either rule can answer for it:
+    otherwise an unmapped state is quietly treated as `action_required` on incomplete runs, which is how a
+    new state slips through without anyone deciding what it means.
     """
-    if not complete:
-        return "action_required"
-    if state in NO_CHECK_STATES:
-        return None
-    conclusion = STATE_CONCLUSIONS.get(state)
-    if conclusion is None and state in NO_CHECK_STATES:
-        return None
-    if conclusion is None and state not in STATE_CONCLUSIONS:
+    if state not in STATE_CONCLUSIONS:
         # An unknown state is not a pass. Refuse rather than guess.
         raise CheckRefused("unknown_state", f"{state!r} has no mapping; refusing to guess a conclusion")
-    return conclusion
+    if state in NO_CHECK_STATES:
+        return None
+    if not complete:
+        return "action_required"
+    return STATE_CONCLUSIONS[state]
 
 
 def assert_not_a_pass(conclusion: str | None, *, complete: bool, state: str) -> None:

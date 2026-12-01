@@ -1,0 +1,2 @@
+truncated only            -> 3
+truncated + lens failure  -> 3

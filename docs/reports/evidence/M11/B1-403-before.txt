@@ -1,0 +1,13 @@
+F.....
+======================================================================
+FAIL: test_a_403_names_the_permission_the_token_needs (tests.test_status_forbidden.ForbiddenStatusTests.test_a_403_names_the_permission_the_token_needs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_status_forbidden.py", line 68, in test_a_403_names_the_permission_the_token_needs
+    self.assertIn("Commit statuses: write", message, f"a 403 did not say what to grant: {message!r}")
+AssertionError: 'Commit statuses: write' not found in 'HTTP 403 for https://api.github.com/repos/o/r/statuses/dddddddddddddddddddddddddddddddddddddddd: {"message": "Resource not accessible by personal access token"}' : a 403 did not say what to grant: 'HTTP 403 for https://api.github.com/repos/o/r/statuses/dddddddddddddddddddddddddddddddddddddddd: {"message": "Resource not accessible by personal access token"}'
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.010s
+
+FAILED (failures=1)

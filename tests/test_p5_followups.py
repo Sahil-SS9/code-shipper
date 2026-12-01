@@ -81,7 +81,9 @@ class BaseMustBeExplicitTests(unittest.TestCase):
     def test_the_helper_reads_at_the_base_sha_not_the_branch_name(self) -> None:
         from code_shipper import cli
 
-        source = inspect.getsource(cli._reevaluate_approvals)
+        # The rule moved into `_evaluate_approvals` in M11 so the statuses and the comment could share one
+        # evaluation per round. The assertion follows the rule to where it lives; it is not relaxed.
+        source = inspect.getsource(cli._evaluate_approvals)
         self.assertIn("base_sha", source)
         # the branch name must not be the reference passed to read_file
         self.assertIn('host.read_file(repo, base_sha,', source)

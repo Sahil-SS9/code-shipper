@@ -40,8 +40,8 @@ class TheWalkthroughExistsAndIsOrderedTests(unittest.TestCase):
     def test_dry_run_comes_before_posting(self) -> None:
         """The order is the safety property: a stranger must not post on their first command."""
         dry = self.text.index("--dry-run")
-        watch = self.text.index("code_shipper.cli watch")
-        self.assertLess(dry, watch)
+        posting = self.text.index("code_shipper.cli poll")
+        self.assertLess(dry, posting)
 
     def test_it_says_which_ai_and_that_it_costs_money(self) -> None:
         self.assertIn("Which AI it uses", self.text)

@@ -1,0 +1,185 @@
+........................................................~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp2m0m4vtf/prs/github.com/o/n/20.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp2m0m4vtf/prs/github.com/o/n/20.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpubfsm538/prs/github.com/o/n/21.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpubfsm538/prs/github.com/o/n/21.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpeutk2drt/prs/github.com/o/n/16.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpeutk2drt/prs/github.com/o/n/16.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:166: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpeutk2drt/prs/github.com/o/n/16.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:172: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpeutk2drt/prs/github.com/o/n/16.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpvxl445pd/prs/github.com/o/n/13.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpvxl445pd/prs/github.com/o/n/13.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmphmkqy4jn/prs/github.com/o/n/15.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmphmkqy4jn/prs/github.com/o/n/15.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpu_va70fw/prs/github.com/o/n/14.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpu_va70fw/prs/github.com/o/n/14.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpernka4gn/prs/github.com/o/n/11.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpernka4gn/prs/github.com/o/n/11.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmppu0m5qye/prs/github.com/o/n/12.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmppu0m5qye/prs/github.com/o/n/12.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpadtggzri/prs/github.com/o/n/18.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpadtggzri/prs/github.com/o/n/18.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpp__oxoje/code-shipper/prs/github.com/o/n/5.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpp__oxoje/code-shipper/prs/github.com/o/n/5.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:304: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpp__oxoje/code-shipper/prs/github.com/o/n/5.jsonl' mode='r' encoding='utf-8'>
+  lines = [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:307: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpp__oxoje/code-shipper/prs/github.com/o/n/5.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(json.dumps(e) for e in lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpnwmcljx9/code-shipper/prs/github.com/o/n/6.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpnwmcljx9/code-shipper/prs/github.com/o/n/6.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:304: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpnwmcljx9/code-shipper/prs/github.com/o/n/6.jsonl' mode='r' encoding='utf-8'>
+  lines = [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:307: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpnwmcljx9/code-shipper/prs/github.com/o/n/6.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(json.dumps(e) for e in lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpu6m0vyo4/code-shipper/prs/github.com/o/n/7.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpu6m0vyo4/code-shipper/prs/github.com/o/n/7.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:304: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpu6m0vyo4/code-shipper/prs/github.com/o/n/7.jsonl' mode='r' encoding='utf-8'>
+  lines = [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:307: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpu6m0vyo4/code-shipper/prs/github.com/o/n/7.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(json.dumps(e) for e in lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpezpxyq6l/code-shipper/prs/github.com/o/n/8.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpezpxyq6l/code-shipper/prs/github.com/o/n/8.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:304: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpezpxyq6l/code-shipper/prs/github.com/o/n/8.jsonl' mode='r' encoding='utf-8'>
+  lines = [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:307: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpezpxyq6l/code-shipper/prs/github.com/o/n/8.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(json.dumps(e) for e in lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/9.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/9.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:304: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/9.jsonl' mode='r' encoding='utf-8'>
+  lines = [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:307: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/9.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(json.dumps(e) for e in lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/10.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/10.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:304: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/10.jsonl' mode='r' encoding='utf-8'>
+  lines = [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:307: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp3rpv7_ys/code-shipper/prs/github.com/o/n/10.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(json.dumps(e) for e in lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+......~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp45qnre99/prs/github.com/o/n/7.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp45qnre99/prs/github.com/o/n/7.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpn8jf3w7n/prs/github.com/o/n/8.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpn8jf3w7n/prs/github.com/o/n/8.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp9jomc38v/prs/github.com/o/n/9.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmp9jomc38v/prs/github.com/o/n/9.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpsf9q3ncn/prs/github.com/o/n/9.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpsf9q3ncn/prs/github.com/o/n/9.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpazm7xe3o/prs/github.com/o/n/9.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpazm7xe3o/prs/github.com/o/n/9.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpncy2wse9/prs/github.com/o/n/10.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpncy2wse9/prs/github.com/o/n/10.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpquhdn49v/prs/github.com/o/other/7.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpquhdn49v/prs/github.com/o/other/7.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:49: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpquhdn49v/prs/github.com/o/n/7.jsonl' mode='r' encoding='utf-8'>
+  for line in open(path, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+~/repos/code-shipper-wave-2/tests/test_receipt_retention.py:55: ResourceWarning: unclosed file <_io.TextIOWrapper name='~/.hermes/cache/scratch/tmpquhdn49v/prs/github.com/o/n/7.jsonl' mode='w' encoding='utf-8'>
+  open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.....................
+----------------------------------------------------------------------
+Ran 104 tests in 0.215s
+
+OK

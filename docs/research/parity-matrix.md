@@ -52,7 +52,7 @@ the research handoff.
 | **UNVERIFIED** | Claude Ship's exact behaviour is not established from the pages read in this pass, or is version-dependent. Do not infer it, and do not claim parity or divergence on it. |
 
 The "what Code-Shipper v1 does" column cites this repository's documents (`docs/prd.md`,
-`docs/decisions.md`, `docs/tech-spec.md`, `docs/build-plan.md`, `docs/REVISION-2.md`) by ID or
+`docs/decisions.md`, `docs/tech-spec.md`, `docs/REVISION-2.md`, and the operator's wave plan outside this repo) by ID or
 section. The source column cites the Anthropic page checked today.
 
 ---

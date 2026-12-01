@@ -25,7 +25,9 @@ class PolicyComesFromTheBaseBranchTests(unittest.TestCase):
     def test_the_approvals_helper_reads_the_pr_base_not_the_default(self) -> None:
         from code_shipper import cli
 
-        source = inspect.getsource(cli._reevaluate_approvals)
+        # The rule moved into `_evaluate_approvals` in M11 so the statuses and the comment share one
+        # evaluation per round. The assertion follows the rule; it is not relaxed.
+        source = inspect.getsource(cli._evaluate_approvals)
         self.assertIn("base_ref", source,
                       "the policy must be read from the PR's base, not the repo default")
         # The fallback was removed on review: `base_ref or host.default_branch(repo)` restored this

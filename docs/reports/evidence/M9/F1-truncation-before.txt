@@ -1,0 +1,48 @@
+F.FFF
+======================================================================
+FAIL: test_a_pass_that_could_not_show_every_file_is_not_complete (tests.test_truncated_is_incomplete.TruncatedRunTests.test_a_pass_that_could_not_show_every_file_is_not_complete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_truncated_is_incomplete.py", line 69, in test_a_pass_that_could_not_show_every_file_is_not_complete
+    self.assertEqual(result.outcome.truncated_paths, ("end.py",),
+AssertionError: Tuples differ: ('wide.py', 'end.py') != ('end.py',)
+
+First differing element 0:
+'wide.py'
+'end.py'
+
+First tuple contains 1 additional elements.
+First extra element 1:
+'end.py'
+
+- ('wide.py', 'end.py')
++ ('end.py',) : the cut file must be named by its path
+
+======================================================================
+FAIL: test_the_error_says_how_many_files_were_not_shown (tests.test_truncated_is_incomplete.TruncatedRunTests.test_the_error_says_how_many_files_were_not_shown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_truncated_is_incomplete.py", line 84, in test_the_error_says_how_many_files_were_not_shown
+    self.assertIn("2 files", joined, f"errors did not name the count: {joined!r}")
+AssertionError: '2 files' not found in '' : errors did not name the count: ''
+
+======================================================================
+FAIL: test_the_exit_code_is_incomplete_not_clean (tests.test_truncated_is_incomplete.TruncatedRunTests.test_the_exit_code_is_incomplete_not_clean)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_truncated_is_incomplete.py", line 78, in test_the_exit_code_is_incomplete_not_clean
+    self.assertEqual(_review_exit_code(result.outcome), 3,
+AssertionError: 0 != 3 : 0 would tell a wrapper the review was clean
+
+======================================================================
+FAIL: test_truncated_and_covered_paths_use_the_same_kind_of_name (tests.test_truncated_is_incomplete.TruncatedRunTests.test_truncated_and_covered_paths_use_the_same_kind_of_name)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_truncated_is_incomplete.py", line 90, in test_truncated_and_covered_paths_use_the_same_kind_of_name
+    self.assertIn("new.py", result.outcome.truncated_paths)
+AssertionError: 'new.py' not found in ('old.py -> new.py',)
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.059s
+
+FAILED (failures=4)

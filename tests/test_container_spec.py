@@ -11,17 +11,20 @@ constraint; see ``spikes/b1/README.md``.
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from code_shipper.contain.spec import (
     APP_MOUNT,
     BROKER_MOUNT,
     WORKER_UID,
     ContainerSpec,
+    credential_location,
     workspace_paths,
 )
 from code_shipper.contain.staging import new_run_dir
@@ -82,10 +85,35 @@ class BoundaryTests(SpecFixture):
         self.assertNotIn("--privileged", argv)
         self.assertNotIn("--network=host", argv)
 
-    def test_no_credential_store_or_docker_socket_mount(self) -> None:
+    def test_no_docker_socket_or_dbus_mount(self) -> None:
         joined = " ".join(self.spec().to_argv(container_name="c"))
-        for forbidden in ("docker.sock", "/var/run", "dbus", ".ssh", ".hermes", ".config"):
+        for forbidden in ("docker.sock", "/var/run", "dbus"):
             self.assertNotIn(forbidden, joined, f"{forbidden} must not be reachable")
+
+    def test_no_mount_reaches_a_credential_location(self) -> None:
+        """Asked of the mount paths, not of the whole command line.
+
+        The previous version asserted the substring ``.hermes`` was absent from the entire argv, so a
+        checkout staged under ``~/.hermes/cache/…`` failed it without a credential being involved — the
+        same over-broad rule that was already narrowed in ``contain/spec.py`` and ``scripts/local-ci.sh``.
+        A guard that blocks the tool's own users is a guard that gets switched off, so this one uses the
+        same predicate the constructor uses.
+        """
+        argv = self.spec().to_argv(container_name="c")
+        for part in argv:
+            if not part.startswith("type=bind"):
+                continue
+            fields = dict(item.split("=", 1) for item in part.split(",") if "=" in item)
+            for key in ("src", "dst"):
+                path = fields.get(key, "")
+                self.assertTrue(path, f"a bind mount with no {key}: {part}")
+                self.assertEqual(credential_location(path), "",
+                                 f"{key}={path} reaches a credential location")
+
+    def test_a_credential_source_directory_is_still_refused(self) -> None:
+        """The control for the narrowing: a real credential path must still be refused."""
+        with self.assertRaises(ValueError):
+            self.spec(source_dir=Path.home() / ".hermes" / "auth" / "source").validate()
 
     def test_mounts_are_exactly_the_expected_destinations(self) -> None:
         argv = self.spec().to_argv(container_name="c")
@@ -111,6 +139,41 @@ class BoundaryTests(SpecFixture):
         self.assertIn("--pids-limit", argv)
         self.assertIn("--memory", argv)
         self.assertIn("--cpus", argv)
+
+
+class ACheckoutUnderADotHermesPathTests(unittest.TestCase):
+    """A Hermes user's checkout lives under ``~/.hermes/…``; that is not a credential.
+
+    Measured at 4dfdd4a from a checkout at ``~/repos/.hermes-m8-red``: 22 of 23 spec tests passed and
+    ``test_no_credential_store_or_docker_socket_mount`` failed on the mount path alone.
+    """
+
+    def setUp(self) -> None:
+        if sys.platform.startswith("win"):
+            self.skipTest("contained runs are UNSUPPORTED on Windows; see require_private_run_dir")
+        self.base = Path(tempfile.mkdtemp(prefix=".hermes-checkout-"))
+        self.addCleanup(shutil.rmtree, self.base, True)
+
+    def test_the_run_directory_may_sit_under_a_dot_hermes_path(self) -> None:
+        with mock.patch.dict(os.environ, {"CS_STAGING_ROOT": str(self.base)}):
+            root = new_run_dir(REPO, prefix="test-spec-")
+            self.addCleanup(shutil.rmtree, root, True)
+            spec = ContainerSpec(
+                image="img@sha256:deadbeef",
+                source_dir=root / "source",
+                work_dir=root / "work",
+                broker_dir=root / "broker",
+                entrypoint="/usr/local/bin/python3",
+            )
+            joined = " ".join(spec.to_argv(container_name="c"))
+        self.assertIn(".hermes", joined, "this test is only meaningful if the path really contains it")
+        for part in spec.to_argv(container_name="c"):
+            if not part.startswith("type=bind"):
+                continue
+            fields = dict(item.split("=", 1) for item in part.split(",") if "=" in item)
+            for key in ("src", "dst"):
+                self.assertEqual(credential_location(fields[key]), "",
+                                 f"{key}={fields[key]} reaches a credential location")
 
 
 class MountTests(SpecFixture):

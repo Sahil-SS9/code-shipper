@@ -1,0 +1,141 @@
+# M8 Step 0 — premise check at the phase's starting commit
+
+HEAD at start: `4dfdd4a091af63fde92e5dab08359f4a4abf7c24` (branch `feature/wave-2`, clean tree).
+Date: 01/12/2026. Interpreter for every behavioural RED below: Python 3.12 (inside the 3.11–3.13 gate).
+Test doubles only: a scripted harness, temp state dirs, no network, no tokens. Nothing was written into
+the live agent home. Two substitutions in what follows, so this tracked file can hold the output at all:
+`/home/<user>` stands for the builder's home directory and `~` for the same place, because the
+publish-hygiene test refuses a tracked file that names the build home. The commands were run with the real
+paths.
+
+Symbols found by search, not by line number:
+
+    $ grep -rn 'covered_paths\|def advance\|MAX_DIFF_CHARS' --include=*.py . | grep -v '^./tests/'
+    ./code_shipper/review/engine.py:26:MAX_DIFF_CHARS = 60_000
+    ./code_shipper/review/engine.py:66:def diff_text(diff: Diff, *, limit: int = MAX_DIFF_CHARS) -> str:
+    ./code_shipper/review/engine.py:233:    parts.append(untrusted_block("diff", diff_text(diff), limit=MAX_DIFF_CHARS + 2_000))
+    ./code_shipper/review/service.py:288:        covered_paths=[patch.path for patch in diff.files],
+    ./code_shipper/review/state.py:138:def advance(
+    ./code_shipper/review/state.py:144:    covered_paths: list[str],
+    ./code_shipper/review/state.py:194:    covered = set(covered_paths)
+
+    $ grep -rn 'def apply_verdicts\|def conclusion_for\|STATE_CONCLUSIONS' --include=*.py .
+    ./code_shipper/review/check.py:43:STATE_CONCLUSIONS: dict[str, str | None] = {
+    ./code_shipper/review/check.py:98:def conclusion_for(state: str, *, complete: bool) -> str | None:
+    ./code_shipper/review/check.py:109:    conclusion = STATE_CONCLUSIONS.get(state)
+    ./code_shipper/review/verify.py:130:def apply_verdicts(findings: list[Finding], verdicts: list[Verdict]) -> list[Finding]:
+
+    $ grep -n 'def cmd_review(\|def cmd_poll(\|def cmd_watch(' code_shipper/cli.py
+    375:def cmd_review(args: argparse.Namespace) -> int:
+    1010:def cmd_poll(args: argparse.Namespace) -> int:
+    1555:def cmd_watch(args: argparse.Namespace) -> int:
+
+The plan's items 1–6 all still hold at this HEAD. No premise failed. Evidence per item follows.
+
+## R0 — the gate was already red at this HEAD, for a reason that is not M8's
+
+    $ git show 4dfdd4a:docs/build-plan.md | grep -n "/home/<user>"
+    196:- **Worktree:** `/home/<user>/repos/code-shipper-wave-2`, branch `feature/wave-2`. Never commit in
+    197:  `/home/<user>/repos/code-shipper` (that checkout stays on `main`).
+    $ git show 4dfdd4a:docs/HANDOFF.md | grep -n "/home/<user>"
+    28:3. Wave 2: work in the worktree `/home/<user>/repos/code-shipper-wave-2` on `feature/wave-2`, and push
+
+`tests/test_publish_hygiene.py::test_no_tracked_text_file_names_the_build_home_or_a_private_host` fails on
+any tree containing those lines, so a full gate at `4dfdd4a` is red before a line of M8 code exists. The
+docs-only fold commit that introduced them (`b47b67f`) was never run through the suite; the reviewer's
+green full-suite run was at `09eb734` on `main`, before it. Fixed in this phase by naming the worktree as
+`~/repos/…`, which is also what a reader on another machine needs.
+
+## R1 — `scripts/run_tests.sh` hides a red suite, and picks an interpreter outside the gate
+
+Scratch export of HEAD at `~/.cs-m8-head`, one deliberately failing test added **to the export only**
+(`tests/test_zzz_m8_red.py`, `self.fail(...)`), then the real script:
+
+    $ python3 --version
+    Python 3.14.9
+    $ ./scripts/run_tests.sh
+    AssertionError: injected failure: the suite is red
+    Ran 1586 tests in 303.137s
+    FAILED (failures=2, skipped=10)
+    $ echo $?
+    0
+
+RED confirmed twice over: the suite is red and the script exits 0 (the exit status is `tail`'s), and the
+script ran the suite on 3.14.9, which is outside the 3.11–3.13 gate and whose results "do not count".
+Note what the reader of that output could not see: the script's `tail -n 20` discards the rest, so the
+second failure's identity is unrecoverable from the script's own report. That is the same defect, not a
+separate one.
+
+## R2 — `test_no_credential_store_or_docker_socket_mount` fails on the path alone
+
+A scratch export whose *path* contains the substring `.hermes` (`~/.hermes-m8-red`; the reviewer measured
+the same failure from the live agent home, and this export avoids writing there):
+
+    $ python3.12 -B -m unittest tests.test_container_spec
+    ...F...................
+    FAIL: test_no_credential_store_or_docker_socket_mount
+    AssertionError: '.hermes' unexpectedly found in 'docker --context rootless run ... '
+    Ran 23 tests in 0.005s
+    FAILED (failures=1)
+    exit=1
+
+The offending text is the mount `src=<export>/.staging/.../source`. 22 of 23 pass; the failing one never
+looked at a credential.
+
+## R3 — a truncated pass clears an open important finding it never saw
+
+Script `~/.cs-m8-red/red.py` against the export (scripted harness):
+
+    "R3_truncated_pass": {
+      "open_important_before": 1,
+      "second_pass_complete": true,
+      "lens_saw_truncation_notice": true,
+      "lens_saw_end_py": false,
+      "open_important_after": 0,
+      "defect_reproduced_cleared": true
+    }
+
+The lens saw the truncation notice and never saw `end.py`, yet `end.py`'s open important finding was
+cleared. Cause as reviewed: `service.py:288` hands `advance` every path in the diff.
+
+## R4 — a silent verifier counts as finished
+
+    "R4_silent_verifier": {
+      "raw": 3, "confirmed": 0, "complete": true, "errors": [],
+      "defect_reproduced_complete_with_no_verdict": true
+    }
+
+Three findings raised, zero verdicts returned, and the run still reports itself complete with no errors.
+
+## R5 — observe mode writes a check when the review is unfinished
+
+    "R5_observe_incomplete": {
+      "conclusion_for_observe_incomplete": "action_required",
+      "defect_reproduced_writes_a_check": true
+    }
+
+`conclusion_for` tests `complete` before the no-check states (`check.py:105-108`), so observe+incomplete
+produces a check that observe must never write.
+
+## R6 — the docs claim what the code does not do (docs only)
+
+    $ grep -n 'posting path' README.md
+    130:`watch` is the posting path. `review` computes and stores; it does not comment on GitHub, and says so.
+    276:are the posting path and post the same review. ...
+
+Both are wrong: `_post_review` is called only from `cmd_poll`'s `on_new_head` (`cli.py:1083`), and
+`cmd_watch` is the fix loop (`cli.py:1556`, "classify, fix, check scope, push"), whose only comment is
+`needs_you_comment` (`steward/attempts.py:87`).
+
+    $ sed -n '376p' code_shipper/cli.py
+    """Run a review. With --dry-run nothing is posted and no token is required."""
+
+The code requires a token even with `--dry-run` (`cli.py:408-415`: "A review reads the pull request, so it
+needs read access even with --dry-run").
+
+Invariants at this HEAD, unmodified:
+
+    $ python3.12 -B -m unittest tests.test_never_merges tests.test_check_role
+    Ran 56 tests in 0.017s
+    OK
+    exit=0

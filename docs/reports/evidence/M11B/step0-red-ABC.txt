@@ -1,0 +1,6 @@
+RED  A no-policy: 'error' (want None) — a repository with no policy file gets an error status on every PR, forever
+RED  B observe-blocked: 'failure' (want None) — observe must write nothing, ever
+RED  B observe-error: 'error' (want None) — observe must write nothing, ever
+RED  C no-head: 'success' (want None) — a check with no head cannot go green
+
+4 RED case(s) still red

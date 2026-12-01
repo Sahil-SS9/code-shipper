@@ -42,7 +42,7 @@ ROLE_OPS: dict[str, frozenset[str]] = {
     # path would then both comment and gate), and approver must not either (a role that can both approve
     # and set the gate is the composition the design forbids). Being separate also means it is separately
     # revocable without touching the review path.
-    "reporter": frozenset({"write_check_run", "comment"}),
+    "reporter": frozenset({"write_check_run", "write_commit_status", "comment"}),
 }
 # `write_check_run` is NOT forbidden any more: D13 was approved with ten limits, implemented in
 # `review/check.py` and enforced here. Everything that can end a pull request's life stays forbidden.
@@ -191,6 +191,33 @@ class Receipt:
             "detail": self.detail,
             "op_id": self.op_id,
         }
+
+
+# The permission a personal token needs for `/repos/{repo}/statuses/{sha}`. Named here, once, because the
+# message has one job: tell the person holding the token what to change.
+STATUS_WRITE_PERMISSION = "Commit statuses: write"
+
+
+def _status_write_error(exc: BrokerError, *, repo: str, head_sha: str) -> BrokerError:
+    """Turn a 403 on a commit-status write into something a person can act on.
+
+    A 403 here has one likely cause — the token lacks the permission the write needs — and the raw GitHub body
+    ("Resource not accessible by personal access token") does not name the permission or the fix. Measured in
+    a live sandbox run: the tool failed safely with exit 2 and left the user with nothing to do next.
+
+    Only 403 is rewritten. Every other failure keeps its own message, because a 500 is not a permission
+    problem and telling someone to change their token would send them the wrong way.
+    """
+    if getattr(exc, "status", None) != 403:
+        return exc
+    detail = str(exc).split(":", 1)[-1].strip() if ":" in str(exc) else str(exc)
+    return BrokerError(
+        f"HTTP 403 writing the commit status for {head_sha[:8]} in {repo}: the GitHub token needs the "
+        f'"{STATUS_WRITE_PERMISSION}" permission on this repository. Grant it to the token and re-run; '
+        f"retrying with the same token will fail the same way. GitHub said: {detail}",
+        status=403,
+        uncertain=False,
+    )
 
 
 @dataclass
@@ -481,6 +508,58 @@ class Broker:
             path=f"/repos/{self.repo}/check-runs",
             payload=payload,
         )
+
+    def write_status(
+        self,
+        *,
+        pr: int,
+        head_sha: str,
+        observed_head: str,
+        state: str,
+        description: str = "",
+        context: str = "",
+        role: str = "reporter",
+    ) -> dict[str, Any]:
+        """Write one commit status for this head (M10, D-W1/D-W2).
+
+        A commit status rather than a check run: GitHub accepts check runs only from a GitHub App, and this
+        tool authenticates with a personal token, so the check-run path fails for real users. The context is
+        fixed, which is what makes a retry safe — a second write is the same status with a new state, not a
+        second status.
+
+        The exact-head check runs first: a status on a SHA that is not the head describes a tree nobody is
+        merging, and would gate a commit that no longer exists.
+        """
+        from ..review.check import CheckRefused, assert_sha_is_head
+        from ..review.status import ALLOWED_STATUS_STATES, CONTEXT
+
+        try:
+            assert_sha_is_head(requested=head_sha, observed_head=observed_head)
+        except CheckRefused as exc:
+            self._authorise(role, "write_commit_status", repo=self.repo, pr=pr)
+            raise BrokerRefused(exc.code, exc.detail) from None
+
+        if state not in ALLOWED_STATUS_STATES:
+            self._authorise(role, "write_commit_status", repo=self.repo, pr=pr)
+            raise BrokerRefused("bad_status_state", f"{state!r} is not a commit status state")
+
+        payload: dict[str, Any] = {
+            "state": state,
+            "context": context or CONTEXT,
+            "description": description[:140],
+        }
+        self._authorise(role, "write_commit_status", repo=self.repo, pr=pr)
+        try:
+            return self._send(
+                role=role,
+                op="write_commit_status",
+                pr=pr,
+                expected_head=head_sha,
+                path=f"/repos/{self.repo}/statuses/{head_sha}",
+                payload=payload,
+            )
+        except BrokerError as exc:
+            raise _status_write_error(exc, repo=self.repo, head_sha=head_sha) from None
 
     def _inline(self, entry: dict[str, Any]) -> dict[str, Any]:
         path = entry.get("path")

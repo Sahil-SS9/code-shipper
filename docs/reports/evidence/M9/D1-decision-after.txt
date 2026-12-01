@@ -1,0 +1,7 @@
+review ran:            complete=True confirmed=1
+decision record path:  review-decisions/o__r-7.json
+record exists:         True
+record keys:           achieved_level, base_sha, cached, complete, covered, created_at, errors, findings, head_sha, incremental, open_important, open_pre_existing, pr, repo, requested_level, skipped, timed_out, truncated
+requested/achieved:    quick/quick
+covered/truncated:     ['calc.py']/[]
+findings:              [('important', 'confirmed')]

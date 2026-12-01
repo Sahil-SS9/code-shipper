@@ -1,0 +1,31 @@
+test_a_dry_run_that_stored_state_does_not_say_it_stored_nothing (__main__.DryRunStoresWhatItSaysTests.test_a_dry_run_that_stored_state_does_not_say_it_stored_nothing) ... FAIL
+test_a_403_says_the_token_needs_commit_statuses_write (__main__.ForbiddenStatusSaysWhatToGrantTests.test_a_403_says_the_token_needs_commit_statuses_write) ... FAIL
+
+======================================================================
+FAIL: test_a_dry_run_that_stored_state_does_not_say_it_stored_nothing (__main__.DryRunStoresWhatItSaysTests.test_a_dry_run_that_stored_state_does_not_say_it_stored_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.hermes/cache/scratch/cs-m11/step0_red.py", line 99, in test_a_dry_run_that_stored_state_does_not_say_it_stored_nothing
+    self.assertNotIn(
+AssertionError: 'no review state was stored' unexpectedly found in 'pr #7 a change (ccccccc) level=standard profile=standard\nharness: fake\ncode-shipper never merges. merge on github.\ndry run: nothing was posted and no review state was stored\nlenses: correctness, security, edge\nfindings: 0 raw, 0 confirmed, 0 to post\nmerge risk: low — no elevated signals in this change.\n' : the dry run stored state and the message says it did not:
+PR #7 a change (ccccccc) level=standard profile=standard
+harness: fake
+Code-Shipper never merges. Merge on GitHub.
+dry run: nothing was posted and no review state was stored
+lenses: correctness, security, edge
+findings: 0 raw, 0 confirmed, 0 to post
+Merge risk: low — no elevated signals in this change.
+
+
+======================================================================
+FAIL: test_a_403_says_the_token_needs_commit_statuses_write (__main__.ForbiddenStatusSaysWhatToGrantTests.test_a_403_says_the_token_needs_commit_statuses_write)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.hermes/cache/scratch/cs-m11/step0_red.py", line 136, in test_a_403_says_the_token_needs_commit_statuses_write
+    self.assertIn("Commit statuses: write", message,
+AssertionError: 'Commit statuses: write' not found in 'HTTP 403 for https://api.github.com/repos/o/r/statuses/cccccccccccccccccccccccccccccccccccccccc: {"message": "Resource not accessible by personal access token"}' : a 403 did not say what to grant: 'HTTP 403 for https://api.github.com/repos/o/r/statuses/cccccccccccccccccccccccccccccccccccccccc: {"message": "Resource not accessible by personal access token"}'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.095s
+
+FAILED (failures=2)

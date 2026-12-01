@@ -1,0 +1,9 @@
+................................
+----------------------------------------------------------------------
+Ran 32 tests in 0.022s
+
+OK
+  approvals: no approvals policy at the base commit; nothing to enforce
+  approvals: needs 2 more approval(s) (0/2)
+  approvals: the approvals configuration declares no rules
+  approvals: no approvals policy at the base commit; nothing to enforce

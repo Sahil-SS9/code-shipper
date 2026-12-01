@@ -1,0 +1,18 @@
+E
+======================================================================
+ERROR: test_unresolved_verdicts (unittest.loader._FailedTest.test_unresolved_verdicts)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_unresolved_verdicts
+Traceback (most recent call last):
+  File "~/.local/share/uv/python/cpython-3.12.13-linux-x86_64-gnu/lib/python3.12/unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/repos/code-shipper-wave-2/tests/test_unresolved_verdicts.py", line 25, in <module>
+    from code_shipper.review.verify import Finding, Verdict, apply_verdicts, parse_verdicts, unverdicted
+ImportError: cannot import name 'unverdicted' from 'code_shipper.review.verify' (~/repos/code-shipper-wave-2/code_shipper/review/verify.py)
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

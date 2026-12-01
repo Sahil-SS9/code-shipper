@@ -16,12 +16,14 @@ from dataclasses import dataclass, field
 from ..harness.base import AgentTask, Budget, Harness, HarnessError
 from ..hosts.base import Diff
 from .contract import contract_for
-from .framing import untrusted_block
+from .framing import neutralise, untrusted_block
 from .memory import Store as LessonStore, apply_to_prompt, DEFAULT_MODE as MEMORY_DEFAULT_MODE
 from .lenses import FINDINGS_SCHEMA, Lens, select
 from .rank import PostingPlan, plan
 from .fingerprint import apply_root_cause_merge
-from .verify import Finding, Verdict, apply_verdicts, batch, build_prompt, parse_verdicts
+from .verify import (
+    Finding, Verdict, apply_verdicts, batch, build_prompt, parse_verdicts, unverdicted,
+)
 
 MAX_DIFF_CHARS = 60_000
 MAX_LOG_CHARS = 8_000
@@ -39,13 +41,37 @@ class ReviewOutcome:
     raw_findings: int = 0
     confirmed: int = 0
     dropped_unverified: int = 0
+    # Findings the verifier said nothing about. They are never posted, and their presence means the run
+    # did not finish: silence used to read as a clean pass (measured at 4dfdd4a).
+    unresolved_findings: list[Finding] = field(default_factory=list)
+    # Findings that got a verdict and it was not "confirmed" (refuted, or unsure). The count alone was
+    # enough to report; M9's decision record has to say what happened to *each* finding, so the rows are
+    # kept. They are never posted and never enter state.
+    dropped_findings: list[Finding] = field(default_factory=list)
+    # Every confirmed finding, including the ones the posting plan leaves out — pre-existing notes and
+    # anything past the inline cap. `plan.to_post` is what the comment shows; this is what the review
+    # believed, which is what state and the decision record need.
+    confirmed_findings: list[Finding] = field(default_factory=list)
+    # The truncation message, kept as its own value as well as in `errors`. Surfaces print `errors`, but the
+    # exit code has to tell "cut off" from "cut off and something else broke", and matching on message text
+    # to decide that is how the two get confused.
+    truncation_note: str = ""
     plan: PostingPlan | None = None
     complete: bool = True
     errors: list[str] = field(default_factory=list)
+    # What the lens prompts actually carried, and what the MAX_DIFF_CHARS cut removed. `advance` may only
+    # clear findings in `covered_paths`; `truncated_paths` is what M9's decision record reports as "not
+    # looked at" instead of letting a cut-off pass read as complete coverage.
+    covered_paths: tuple[str, ...] = ()
+    truncated_paths: tuple[str, ...] = ()
 
     @property
     def findings(self) -> list[Finding]:
         return self.plan.to_post if self.plan else []
+
+    @property
+    def unresolved(self) -> int:
+        return len(self.unresolved_findings)
 
     def as_dict(self) -> dict:
         return {
@@ -55,6 +81,7 @@ class ReviewOutcome:
             "raw_findings": self.raw_findings,
             "confirmed": self.confirmed,
             "dropped_unverified": self.dropped_unverified,
+            "unresolved": self.unresolved,
             "posted": len(self.findings),
             "omitted": self.plan.omitted if self.plan else 0,
             "complete": self.complete,
@@ -63,23 +90,43 @@ class ReviewOutcome:
         }
 
 
-def diff_text(diff: Diff, *, limit: int = MAX_DIFF_CHARS) -> str:
-    """Render a diff for a prompt, truncated with a note rather than silently cut."""
+def diff_text_with_coverage(diff: Diff, *, limit: int = MAX_DIFF_CHARS) -> tuple[str, tuple[str, ...]]:
+    """Render a diff for a prompt, and report which files actually reached the text.
+
+    The coverage half is not decoration. A caller that treats every file in the diff as "reviewed" will
+    clear findings in files the lens never received: measured at 4dfdd4a, an important finding in a file
+    past the cut was cleared by a complete pass that had only been shown the truncation notice.
+
+    The cost of a block is measured *escaped*, because the block is neutralised inside an untrusted frame
+    and a diff full of ``<`` grows when it is escaped. Counting raw characters here would let the frame's
+    own limit cut files this function had already reported as covered.
+    """
     chunks: list[str] = []
+    covered: list[str] = []
     total = 0
     for file in diff.files:
         header = f"--- {file.display_path} ({file.status})"
         body = file.patch or "(no patch: binary or too large)"
         block = f"{header}\n{body}"
-        if total + len(block) > limit:
+        cost = len(neutralise(block)) + (2 if chunks else 0)  # the "\n\n" joiner between blocks
+        if total + cost > limit:
             chunks.append(
                 f"--- [diff truncated at {limit} characters; "
                 f"{len(diff.files) - len(chunks)} file(s) not shown]"
             )
             break
         chunks.append(block)
-        total += len(block)
-    return "\n\n".join(chunks) if chunks else "(empty diff)"
+        covered.append(file.path)
+        if file.old_path and file.old_path != file.path:
+            # A rename is shown as one block covering both names; a finding may name either.
+            covered.append(file.old_path)
+        total += cost
+    return ("\n\n".join(chunks) if chunks else "(empty diff)"), tuple(covered)
+
+
+def diff_text(diff: Diff, *, limit: int = MAX_DIFF_CHARS) -> str:
+    """Render a diff for a prompt, truncated with a note rather than silently cut."""
+    return diff_text_with_coverage(diff, limit=limit)[0]
 
 
 MAX_INTENT_CHARS = 2_000
@@ -285,8 +332,13 @@ def verify_findings(
     budget: Budget,
     intent: str = "",
     contract: str = "",
-) -> tuple[list[Finding], list[str]]:
-    """Run the verification pass, one call per batch. Returns (confirmed, errors).
+) -> tuple[list[Finding], list[str], list[Finding]]:
+    """Run the verification pass, one call per batch.
+
+    Returns ``(confirmed, errors, unresolved)``. ``unresolved`` are the findings the verifier returned no
+    verdict for: they are dropped rather than posted, and their count is what tells the caller the run did
+    not finish. Without it, a verifier answering ``{"verdicts": []}`` was indistinguishable from a verifier
+    that had judged everything (measured at 4dfdd4a: 3 findings, 0 verdicts, complete=True).
 
     ``contract`` is what the changed code says it does. Without it the verifier cannot tell a violation
     from a preference, which is precisely how both false confirms survived the last measurement.
@@ -298,6 +350,7 @@ def verify_findings(
     """
     confirmed: list[Finding] = []
     errors: list[str] = []
+    unresolved: list[Finding] = []
     for group in batch(findings):
         task = AgentTask(
             kind="verify",
@@ -313,7 +366,8 @@ def verify_findings(
             continue  # unverified findings are dropped, never posted on trust
         verdicts: list[Verdict] = parse_verdicts(result.output)
         confirmed.extend(apply_verdicts(group, verdicts))
-    return confirmed, errors
+        unresolved.extend(unverdicted(group, verdicts))
+    return confirmed, errors, unresolved
 
 
 def review(
@@ -375,6 +429,31 @@ def review(
         outcome.lessons_dropped = len(dropped)
     outcome.lessons_chars = len(lessons)
 
+    # What the lens prompts will carry. Computed once from the same function `lens_prompt` uses, so the
+    # coverage claim and the prompt cannot disagree; the diff block is identical for every lens because
+    # only the instructions around it differ.
+    _block, outcome.covered_paths = diff_text_with_coverage(diff)
+    shown = set(outcome.covered_paths)
+    # `patch.path`, not `display_path`: covered_paths carries paths, so a list of "old -> new" strings
+    # cannot be compared with it. A caller asking "which files did this run not look at?" needs the same
+    # name for a file on both sides of the question.
+    outcome.truncated_paths = tuple(
+        patch.path for patch in diff.files if patch.path not in shown
+    )
+    # A cut-off diff is not a finished review. M8 stopped the cut-off pass clearing findings and made the
+    # coverage summary say which files were dropped, but the run still completed and the CLI still exited
+    # 0 — the README's word for "clean" — over code no lens had seen (measured at 4d1a53c). Very large
+    # pull requests therefore exit 3 now; that is the honest answer, not a regression.
+    if outcome.truncated_paths:
+        not_shown = len(outcome.truncated_paths)
+        plural = "file was" if not_shown == 1 else "files were"
+        outcome.complete = False
+        outcome.truncation_note = (
+            f"diff truncated: {not_shown} {plural} not shown to any lens "
+            f"(MAX_DIFF_CHARS cut), so this review did not cover the whole change"
+        )
+        outcome.errors.append(outcome.truncation_note)
+
     for lens in select(level):
         outcome.lenses_run.append(lens.name)
         task = AgentTask(
@@ -403,19 +482,31 @@ def review(
 
     # Every level verifies, Quick included (FR-R2).
     if found:
-        confirmed, errors = verify_findings(
+        confirmed, errors, unresolved = verify_findings(
             harness, found, diff, workdir=workdir, env=env, budget=budget, intent=intent,
             contract=contract,
         )
         outcome.errors.extend(errors)
         if errors:
             outcome.complete = False
+        # A finding nobody judged is not a finished review. It is still never posted — `apply_verdicts`
+        # only lets a confirmed finding through — but the caller must not read "no findings" as "clean",
+        # so silence makes the run incomplete (exit 3), which is distinct from the review having errored.
+        if unresolved:
+            outcome.unresolved_findings = unresolved
+            outcome.complete = False
+        # A verdict that is not "confirmed" is a decision, and the decision record has to show it per
+        # finding rather than as a count. Everything verified as neither confirmed nor unresolved lands
+        # here: refuted and unsure.
+        decided_against = {f.id for f in confirmed} | {f.id for f in unresolved}
+        outcome.dropped_findings = [f for f in found if f.id not in decided_against]
         # Merge the same root cause reported at two lines into one posting, naming the other line in
         # "Also noted". Without this a review of one function with one bug reported at :2 and :4 counts
         # three important findings when there are two, and a maintainer reading "3" hunts for a third
         # bug that does not exist.
         confirmed = apply_root_cause_merge(confirmed)
         outcome.confirmed = len(confirmed)
+        outcome.confirmed_findings = list(confirmed)
         outcome.dropped_unverified = len(found) - len(confirmed)
         outcome.plan = plan(confirmed)
     else:

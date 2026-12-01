@@ -1,0 +1,5 @@
+clear review, 0 of 2 approvals:
+  state       success
+  context     code-shipper/review
+  description Review clear · approvals still needed (0 of 2)
+  VERDICT: publishes 'success' while approvals are outstanding -> DEFECT (RED)

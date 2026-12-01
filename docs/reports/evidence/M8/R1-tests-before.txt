@@ -1,0 +1,63 @@
+.FFF..F
+======================================================================
+FAIL: test_an_unsupported_interpreter_is_refused (tests.test_run_tests_script.TheInterpreterIsCheckedTests.test_an_unsupported_interpreter_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_run_tests_script.py", line 129, in test_an_unsupported_interpreter_is_refused
+    self.assertEqual(result.returncode, 2,
+AssertionError: 0 != 2 : an unsupported interpreter is a setup error, not a test result
+== unit tests
+test_this_passes (tests.test_sample.Sample.test_this_passes) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK
+
+
+======================================================================
+FAIL: test_the_refusal_names_the_supported_range_and_the_override (tests.test_run_tests_script.TheInterpreterIsCheckedTests.test_the_refusal_names_the_supported_range_and_the_override)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_run_tests_script.py", line 138, in test_the_refusal_names_the_supported_range_and_the_override
+    self.assertIn("3.11", message)
+AssertionError: '3.11' not found in ''
+
+======================================================================
+FAIL: test_a_failing_suite_makes_the_script_fail (tests.test_run_tests_script.TheSuiteExitStatusIsReturnedTests.test_a_failing_suite_makes_the_script_fail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_run_tests_script.py", line 86, in test_a_failing_suite_makes_the_script_fail
+    self.assertNotEqual(result.returncode, 0,
+AssertionError: 0 == 0 : a red suite must not produce a zero exit status
+== unit tests
+test_this_fails (tests.test_sample.Sample.test_this_fails) ... FAIL
+test_this_passes (tests.test_sample.Sample.test_this_passes) ... ok
+
+======================================================================
+FAIL: test_this_fails (tests.test_sample.Sample.test_this_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/.hermes/cache/scratch/run-tests-r1arx57_/tests/test_sample.py", line 10, in test_this_fails
+    self.fail("deliberate failure: the suite is red")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: deliberate failure: the suite is red
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+FAILED (failures=1)
+
+
+======================================================================
+FAIL: test_the_script_does_not_pipe_the_suite_through_tail (tests.test_run_tests_script.TheSuiteExitStatusIsReturnedTests.test_the_script_does_not_pipe_the_suite_through_tail)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_run_tests_script.py", line 106, in test_the_script_does_not_pipe_the_suite_through_tail
+    self.assertNotIn("|", line,
+AssertionError: '|' unexpectedly found in 'python3 -B -m unittest discover -s tests -t . -v 2>&1 | tail -n 20' : the suite's status must not be a pipeline's: python3 -B -m unittest discover -s tests -t . -v 2>&1 | tail -n 20
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.280s
+
+FAILED (failures=4)

@@ -238,9 +238,13 @@ Rules:
 ```
 
 Status: context `code-shipper/approvals`; description ≤ 140 chars ("Needs 1 more from maintainers");
-target URL optional. In `observe` mode the status is always `success` with description prefixed
-"[observe] would need ..." so it can never block a merge; the full verdict goes in a PR comment
-(one per head, edited in place).
+target URL optional. The full verdict goes in a PR comment (one per head, edited in place).
+
+As built in v2 (M11/M11b; this supersedes the earlier observe-mode `success` design): `success` only when the
+rules are met and the evaluation finished; `failure` when not met or blocked; `error` when it could not be
+evaluated or names no head. **Observe mode writes no status at all**, and a repository with no policy file
+gets no status. An approval counts only when its review is the reviewer's latest and was given on the current
+head. The README's approvals table is the user-facing statement and is tested against the mapping.
 
 ## 5. Broker
 

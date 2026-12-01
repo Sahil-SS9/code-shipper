@@ -260,8 +260,10 @@ class InstallTests(unittest.TestCase):
         import tempfile
         import shutil
 
-        home = Path(tempfile.mkdtemp(prefix="cs-hermes-home-"))
-        self.addCleanup(lambda: shutil.rmtree(home, ignore_errors=True))
+        from tests.test_phase5_host import throwaway_home
+
+        home, cleanup = throwaway_home()
+        self.addCleanup(cleanup)
         target = home / "plugins" / "code-shipper"
         target.parent.mkdir(parents=True)
         shutil.copytree(PLUGIN, target)
