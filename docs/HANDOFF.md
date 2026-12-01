@@ -1,6 +1,6 @@
 # HANDOFF — building Code-Shipper
 
-CURRENT WORK: Wave 2 (M8–M18) in `docs/build-plan.md`, starting at M8. The rules below still bind;
+CURRENT WORK: Wave 2 (M8–M18) in `~/handoffs/code-shipper/build-plan.md`, starting at M8. The rules below still bind;
 the Wave 2 section adds its own (Step 0 premise check, `scripts/local-ci.sh` as the gate, invariant
 tests on every head). The v1 wave (Phases 0–7) is complete; the Phase 0 notes below are history.
 
@@ -11,7 +11,8 @@ canonical docs, so read them rather than the addendum; `REVISION-2.md` stays as 
 
 You are a coding agent building Code-Shipper from this spec pack. Read this file first, then in
 order: `docs/decisions.md` (binding), `docs/prd.md`, `docs/architecture.md`,
-`docs/tech-spec.md`, `docs/build-plan.md`, `docs/reports/` (spike evidence), `docs/research/`,
+`docs/tech-spec.md`, `~/handoffs/code-shipper/build-plan.md`, `docs/reports/` (spike evidence),
+`docs/research/`,
 `docs/adr/`.
 
 ## What it is
@@ -81,5 +82,5 @@ pinned upstream; test in an isolated `HERMES_HOME`.
 
 ## Report
 
-Use the template in `docs/build-plan.md`. Reply with: verdict, 3–5 bullets, commit SHA and the
+Use the template in `~/handoffs/code-shipper/build-plan.md`. Reply with: verdict, 3–5 bullets, commit SHA and the
 report path.

@@ -364,7 +364,7 @@ your change already touches may be edited, and nothing is staged, committed or p
 | `docs/prd.md` | Problem, users, requirements, metrics, risks |
 | `docs/architecture.md` | C4 diagrams, flows, trust boundaries |
 | `docs/tech-spec.md` | Interfaces, numbers, policy grammar, broker, tests |
-| `docs/build-plan.md` | Phases, gates, report template |
+| `~/handoffs/code-shipper/build-plan.md` | Phases, gates, report template (kept out of this repo) |
 | `docs/REVISION-2.md` | Revision 2 body, retained as audit trail (folded into the docs above) |
 | `docs/reports/` | Spike evidence, including the rootless containment probe |
 | `docs/adr/` | Architecture decision records |

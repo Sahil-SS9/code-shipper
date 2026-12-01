@@ -16,3 +16,7 @@ docs/reports/evidence/**/raw/
 
 # uv writes this when it is used to run the spike tooling; not a project lockfile.
 uv.lock
+
+# The wave plan is the operator's working document: phases, gates, prompts, and the report template.
+# It names the build home and the private host, and it changes between sessions, so it is not shipped.
+docs/build-plan.md
