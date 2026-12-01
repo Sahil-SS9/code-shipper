@@ -221,7 +221,10 @@ def publish_state(decision: "Decision", *, observe: bool = False) -> str:
     if (decision.truncated or decision.unresolved or decision.timed_out
             or not decision.complete):
         return UNFINISHED
-    if decision.confirmed_important:
+    # `open_important` is state, not this run: an important finding confirmed on an earlier revision of
+    # the same PR is still open, and a run that found nothing new has not cleared it. Measured at 78f83bc:
+    # a cached rerun and a clean incremental pass both published `clear` with one important finding open.
+    if decision.confirmed_important or decision.open_important:
         return "findings"
     return "clear"
 
