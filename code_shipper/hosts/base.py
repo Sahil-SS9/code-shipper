@@ -97,6 +97,32 @@ class Review:
     author: str
     state: str                        # APPROVED | CHANGES_REQUESTED | COMMENTED | DISMISSED
     body: str = ""
+    # The commit this review was made on. GitHub sends it on every review; a host that cannot supply it cannot
+    # tell a current approval from one given three pushes ago.
+    commit_id: str = ""
+
+
+@dataclass(frozen=True)
+class Approvals:
+    """Approvals for one head: the ones that count, and the ones that do not.
+
+    `stale` exists to be *shown*. An approval given on an earlier commit is real history and a real person's
+    opinion; it just is not an answer about this tree. Counting it is how a pull request goes green on a head
+    nobody approved; hiding it silently is how the person who approved gets confused when the count says 1.
+    """
+
+    current: tuple[str, ...] = ()
+    stale: tuple[str, ...] = ()
+
+    def __iter__(self):
+        """Iterate the approvals that count, so `tuple(host.approvals(...))` keeps working."""
+        return iter(self.current)
+
+    def __len__(self) -> int:
+        return len(self.current)
+
+    def __bool__(self) -> bool:
+        return bool(self.current)
 
 
 @dataclass(frozen=True)
@@ -129,6 +155,8 @@ class CodeHost(Protocol):
     def list_comments(self, repo: str, number: int, since: str | None = None) -> list[Comment]: ...
 
     def list_reviews(self, repo: str, number: int) -> list[Review]: ...
+
+    def approvals(self, repo: str, number: int, head: str) -> Approvals: ...
 
     def permission_of(self, repo: str, login: str) -> str: ...
 

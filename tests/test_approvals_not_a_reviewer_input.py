@@ -159,7 +159,7 @@ class ReviewStatusRefusesTypedCountsTests(unittest.TestCase):
             def get_diff(self, repo, pr):
                 return CALC
 
-            def approvals(self, repo, pr):
+            def approvals(self, repo, pr, head=""):
                 return ["one"]
 
             def get_checks(self, repo, sha):   # read-back

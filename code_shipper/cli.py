@@ -1602,12 +1602,18 @@ def _evaluate_approvals(*, host: Any, repo: str, pr: int) -> "ApprovalEvaluation
         print(f"  approvals: {refusal}")
 
     files = tuple(diff_file.path for diff_file in host.get_diff(repo, pr).files)
+    # Approvals are counted for THIS head. `Approvals` says which ones count and which were given on an earlier
+    # commit; the counts in the status come from the first and the comment shows both.
+    raw = host.approvals(repo, pr, head_sha)
+    current = tuple(getattr(raw, "current", raw) or ())
+    stale = tuple(getattr(raw, "stale", ()) or ())
     facts = Facts(
         changed_files=files,
         author=pr_obj.author,
         labels=tuple(pr_obj.labels or ()),
         draft=bool(pr_obj.draft),
-        approvals=tuple(host.approvals(repo, pr)),
+        approvals=current,
+        stale_approvals=stale,
         edits_policy="code-shipper.yml" in files or ".code-shipper/approvals.yml" in files,
     )
     verdict = evaluate(merged.policy, facts)

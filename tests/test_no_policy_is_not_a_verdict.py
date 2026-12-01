@@ -49,7 +49,7 @@ class FakeHost:
     def get_diff(self, repo: str, pr: int) -> Diff:
         return Diff(files=(FilePatch(path="a.py", patch="+x = 1\n"),))
 
-    def approvals(self, repo: str, pr: int) -> list[str]:
+    def approvals(self, repo: str, pr: int, head: str = "") -> list[str]:
         return []
 
 

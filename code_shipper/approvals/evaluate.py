@@ -31,6 +31,8 @@ class Facts:
     labels: tuple[str, ...] = ()
     draft: bool = False
     approvals: tuple[str, ...] = ()
+    # Approvals given on an earlier commit: real, and not an answer about this tree.
+    stale_approvals: tuple[str, ...] = ()
     # Historical file names, so a rename counts under both paths (T-UNIT-EVAL-*).
     previous_paths: tuple[str, ...] = ()
     # Whether the PR modifies the approvals config itself.

@@ -19,6 +19,7 @@ import urllib.request
 from typing import Any, Callable
 
 from .base import (
+    Approvals,
     CheckResult,
     Comment,
     Diff,
@@ -341,6 +342,7 @@ class GitHubHost:
                 author=str((entry.get("user") or {}).get("login", "")),
                 state=str(entry.get("state", "")),
                 body=str(entry.get("body") or ""),
+                commit_id=str(entry.get("commit_id") or ""),
             )
             for entry in data
             if isinstance(entry, dict)
@@ -364,14 +366,27 @@ class GitHubHost:
         data, _ = self._get(f"/repos/{owner}/{name}/git/ref/heads/{ref}")
         return str((data or {}).get("object", {}).get("sha", ""))
 
-    def approvals(self, repo: str, number: int) -> list[str]:
-        """Logins whose latest review on this PR is an approval.
+    def approvals(self, repo: str, number: int, head: str) -> Approvals:
+        """Approvals that count for ``head``, and approvals that do not.
 
-        The *latest* review per author, not any approval ever given: a reviewer who approved and then
-        requested changes has not approved the current head, and counting the earlier approval is how
-        a stale approval gets mistaken for a current one. Only the newest state per login counts.
+        Two rules, both necessary and neither sufficient:
+
+        1. **The latest review per author wins.** A reviewer who approved and then requested changes has not
+           approved this tree, and counting the earlier approval is how a stale approval gets mistaken for a
+           current one. (M8.)
+        2. **The approval must be on the current head.** GitHub reports the ``commit_id`` each review was made
+           on, and a review made on an earlier commit is an opinion about an earlier tree. Without this, every
+           push after an approval silently carried that approval forward: two approvals on commit A, a new head
+           B, and the approvals status goes green on B with nobody having read B. (M11b.)
+
+        ``head`` is required. A host that cannot say which head it is counting for cannot count: falling back to
+        "any approval" is the defect both rules exist to prevent, so an empty head raises.
         """
+        head = str(head or "").strip()
+        if not head:
+            raise HostError("counting approvals needs the head they are counted for")
         latest: dict[str, str] = {}
+        commits: dict[str, str] = {}
         order: list[str] = []
         for review in self.list_reviews(repo, number):
             login = str(getattr(review, "author", "") or "")
@@ -381,7 +396,12 @@ class GitHubHost:
             if login not in latest:
                 order.append(login)
             latest[login] = state
-        return [login for login in order if latest.get(login) == "APPROVED"]
+            commits[login] = str(getattr(review, "commit_id", "") or "")
+        current = [login for login in order
+                   if latest.get(login) == "APPROVED" and commits.get(login) == head]
+        stale = [login for login in order
+                 if latest.get(login) == "APPROVED" and commits.get(login) != head]
+        return Approvals(current=tuple(current), stale=tuple(stale))
 
     def permission_of(self, repo: str, login: str) -> str:
         owner, name = split_slug(repo)
@@ -483,6 +503,9 @@ class RecordedHost:
 
     def list_reviews(self, repo: str, number: int) -> list[Review]:
         return self._answer("list_reviews", repo, number)
+
+    def approvals(self, repo: str, number: int, head: str) -> Approvals:
+        return self._answer("approvals", repo, number, head)
 
     def permission_of(self, repo: str, login: str) -> str:
         return self._answer("permission_of", repo, login)
