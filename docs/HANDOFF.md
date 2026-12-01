@@ -25,7 +25,10 @@ repository approval policy, with Hermes Agent as the first deep integration. Hum
    Wait for a GO before the next phase.
 2. Phases run in the order the build plan gives. The next phase does not start until the previous
    report is reviewed and a GO is given.
-3. No remote push, no `gh repo create`, no catalog PR, no publishing anywhere. Commit locally.
+3. Wave 2: work in the worktree `/home/kensei/repos/code-shipper-wave-2` on `feature/wave-2`, and push
+   that branch after each commit that passes the gate. Never push `main`, merge, force-push, tag, or
+   open/merge a PR; the owner merges to `main`. No `gh repo create`, no catalog PR, no publishing.
+   Commits are authored and committed as `Sahil Saghir <218421507+Sahil-SS9@users.noreply.github.com>`.
 4. Licence is MIT (decisions D9); the `LICENSE` file is in place. Set `license = "MIT"` in
    `pyproject.toml` when you create it. Copied third-party code needs attribution (rule 10).
 5. Never install, enable or configure the plugin in the live Hermes (`~/.hermes`). Use an

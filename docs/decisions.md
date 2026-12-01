@@ -134,6 +134,16 @@ Recorded with their state at the time of the release-prep round.
 | D16e | Ledger records are kept 30 days per repository. Never prune a record whose write is planned, posting or uncertain, whatever its age. Prune at command start, not as a daemon, and log it. | **Done, against the real records.** `code_shipper/receipts.py` prunes the broker ledger (`<state>/prs/<host>/<owner>/<repo>/<n>.jsonl`), not the `<state>/receipts` directory the first version walked — nothing wrote that, so it pruned nothing while reporting success. Unsettled, unrecognised, timestamp-less and unreadable records are all kept; only settled (confirmed/refused) records past the window on a pull request the caller knows is closed are removed. Whether a pull request is closed is an input: with none supplied, nothing is pruned. |
 | D16f | The inbox label must not read as "ready to merge" without saying who merges. | **Already met**, unchanged: the group says "Ready for you to merge" and appears only when the approval rules are met. The owner confirmed keeping it over "Ready for human review", which is less accurate at that state. |
 
+## Wave 2 decisions (owner, 01/12/2026)
+
+| ID | Decision | Status |
+|----|----------|--------|
+| D-W1 | Publish the review result as a GitHub commit status (`code-shipper/review`) on the existing personal token. Check runs need a GitHub App (K5), so `write_check` stays unused. | Planned: M10 |
+| D-W2 | The `reporter` role gets one new broker op: write a commit status with a fixed context. No other reporter permission. | Planned: M10, M11 |
+| D-W3 | Build agent approval properly: off by default, opt-in per repo, separate approver identity, every FR-A4/FR-A5 condition enforced, approval bound to the exact head and dismissed when it moves. It approves; it never merges. | Planned: M12a, M12b |
+| D-W4 | An unfinished review publishes status `error`, never `success` or `pending`. | Planned: M10, M11 |
+| D-W5 | Wave 2 works on `feature/wave-2` in its own worktree, pushed after each green commit; the owner merges to `main`. Small commits, authored as the owner. | In effect |
+
 Memory stays **off by default in v1** (`shadow`); users opt in with `--memory-mode apply`. That is
 unchanged by this round, and the lesson read-path fix it depends on is Fix 6 above.
 
