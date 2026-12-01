@@ -43,6 +43,9 @@ NO_CHECK_STATES = frozenset({"observe", "empty"})
 STATE_CONCLUSIONS: dict[str, str | None] = {
     "reviewing": "action_required",      # in flight: not a pass while it runs
     "findings": "failure",
+    # A finished review with nothing to act on. Named `clear` rather than borrowing `approvals-satisfied`,
+    # which asserts something about human approvals that this state knows nothing about (M9).
+    "clear": "success",
     "incomplete": "action_required",
     "approvals-blocked": "success",      # the review is complete; approvals are a human gate
     "approvals-satisfied": "success",

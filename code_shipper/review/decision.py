@@ -22,7 +22,7 @@ Two honest limits, both stated rather than papered over:
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +73,11 @@ class Decision:
     timed_out: bool = False
     cached: bool = False
     incremental: bool = False
+    # What this decision means for publication, in `review/check.py`'s vocabulary, computed at build time.
+    # Stored so the record is self-describing and the gate has a caller rather than waiting for M10 to
+    # remember to ask it. Observe is applied at publication, not here: it is a per-repository setting, not
+    # a property of the review.
+    published_state: str = ""
     created_at: float = 0.0
 
     # -- the questions a publisher asks ------------------------------------
@@ -122,6 +127,7 @@ class Decision:
             "timed_out": self.timed_out,
             "cached": self.cached,
             "incremental": self.incremental,
+            "published_state": self.published_state,
             "created_at": self.created_at,
         }
 
@@ -145,6 +151,7 @@ class Decision:
             timed_out=bool(data.get("timed_out", False)),
             cached=bool(data.get("cached", False)),
             incremental=bool(data.get("incremental", False)),
+            published_state=str(data.get("published_state", "")),
             created_at=float(data.get("created_at", 0) or 0),
         )
 
@@ -165,7 +172,7 @@ def build(result: Any, request: Any, *, now: float | None = None) -> Decision:
     open_all = getattr(result.state, "open_all", {}) or {}
     errors = list(outcome.errors)
     lowered = " ".join(errors).lower()
-    return Decision(
+    decision = Decision(
         repo=request.repo,
         pr=int(request.pr),
         head_sha=request.head_sha,
@@ -187,6 +194,36 @@ def build(result: Any, request: Any, *, now: float | None = None) -> Decision:
         incremental=bool(result.incremental),
         created_at=time.time() if now is None else now,
     )
+    # One place decides what a decision means, and it is `publish_state`. `replace` rather than assigning,
+    # because Decision is frozen: a record cannot be edited after it is built.
+    return replace(decision, published_state=publish_state(decision))
+
+
+UNFINISHED = "incomplete"
+
+
+def publish_state(decision: "Decision", *, observe: bool = False) -> str:
+    """What this decision means, in the vocabulary `review/check.py` speaks. Pure; no I/O, no clock.
+
+    M9's gate, and the reason the phase exists: **unfinished work can never be `clear`.** A truncated diff,
+    an unresolved finding, a run that ran out of time, a run that called itself incomplete — each of them
+    is `incomplete`, whose conclusion is `action_required`, which can never be read as a pass.
+
+    Truncation outranks a confirmed finding: both are true, and `incomplete` is the safer of the two,
+    because it cannot be mistaken for a settled result. It is also what M8 established — a cut-off pass is
+    not a finished review.
+
+    Observe publishes nothing at all, whatever the decision, and it is checked first so no future ordering
+    change can make an observe run write a check.
+    """
+    if observe:
+        return "observe"
+    if (decision.truncated or decision.unresolved or decision.timed_out
+            or not decision.complete):
+        return UNFINISHED
+    if decision.confirmed_important:
+        return "findings"
+    return "clear"
 
 
 class DecisionStore:
