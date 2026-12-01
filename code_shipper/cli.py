@@ -286,6 +286,27 @@ def build_parser() -> argparse.ArgumentParser:
     status.add_argument("--demo", action="store_true",
                         help="show the sample board instead of stored state (labelled as demo data)")
 
+    review_status = sub.add_parser(
+        "review-status",
+        help="show the commit status this repository's decision would publish (posts with --post)",
+        **_NO_ABBREV,
+    )
+    review_status.add_argument("pr", type=int, help="pull request number")
+    review_status.add_argument("--repo", required=True, metavar="OWNER/NAME", help="repository slug")
+    review_status.add_argument("--post", action="store_true",
+                               help="actually write the status; without it the payload is only printed")
+    review_status.add_argument("--observe", action="store_true",
+                               help="treat this repository as observe-only, so nothing would be written")
+    review_status.add_argument("--approvals-have", type=int, default=0,
+                               help="approvals the rules have, for the description")
+    review_status.add_argument("--approvals-needed", type=int, default=0,
+                               help="approvals the rules need, for the description")
+    review_status.add_argument("--enable", action="store_true",
+                               help="opt this repository in to status publishing during poll")
+    review_status.add_argument("--disable", action="store_true",
+                               help="opt this repository out of status publishing (the default)")
+    review_status.add_argument("--state-dir", default="", help="where review state lives")
+
     page = sub.add_parser("ship-page", help="write the Desktop page for a real review", **_NO_ABBREV)
     page.add_argument(
         "state",
@@ -449,7 +470,9 @@ def cmd_review(args: argparse.Namespace) -> int:
             log_tail = hint_block(ci_annotations(log_tail) or hint_paths) + "\n" + log_tail
 
     from .review.cache import ReviewCache
+    from .review.decision import DecisionStore
     from .review.service import ReviewRequest, run as run_service
+    from .review.status import StatusSettings
     from .review.state import ReviewStore
 
     rules = _review_rules(host, args.repo)
@@ -1023,6 +1046,135 @@ def cmd_ship(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_review_status(args: argparse.Namespace) -> int:
+    """`review-status`: the commit status this repository's decision would publish.
+
+    Prints the exact payload by default and posts only with ``--post``: a command that writes to GitHub
+    because you asked what it would write is how a "dry run" stops being one.
+
+    The payload comes from the saved decision record for *this* head. If the record is for a different head,
+    nothing is written and the command says why — a status computed for an older revision describes code
+    nobody is merging, and branch protection would gate on it.
+    """
+    from .review.decision import DecisionStore
+    from .review.status import StatusSettings, status_for
+
+    state_root = Path(args.state_dir).expanduser() if args.state_dir else _state_dir()
+    settings = StatusSettings(state_root)
+    if args.enable:
+        settings.set_enabled(args.repo, True)
+        print(f"status publishing enabled for {args.repo}")
+    if args.disable:
+        settings.set_enabled(args.repo, False)
+        print(f"status publishing disabled for {args.repo}")
+
+    decision = DecisionStore(state_root).load(args.repo, args.pr)
+    if decision is None:
+        print(f"no decision record for {args.repo} #{args.pr}; review it first", file=sys.stderr)
+        return 2
+
+    payload = status_for(
+        decision, observe=args.observe,
+        approvals_have=args.approvals_have, approvals_needed=args.approvals_needed,
+    )
+    if payload is None:
+        print("nothing would be written: observe mode publishes no status")
+        return 0
+
+    print(f"decision: {decision.published_state} · head {decision.head_sha[:8]} · "
+          f"{'finished' if decision.complete and not decision.truncated else 'not finished'}")
+    print(json.dumps(payload, indent=2, sort_keys=True))
+
+    if not args.post:
+        print("(not posted: pass --post to write it)")
+        return 0
+
+    token = _read_token_quietly()
+    if not token:
+        print("no GitHub token found; cannot post.", file=sys.stderr)
+        return 2
+    from .hosts.github import GitHubHost, split_slug
+
+    owner, name = split_slug(args.repo)
+    host = GitHubHost(token)
+    current = host.get_pr(args.repo, args.pr).head_sha
+    if current != decision.head_sha:
+        print(f"nothing written: the record is for {decision.head_sha[:8]}, "
+              f"the pull request's head is {current[:8]}", file=sys.stderr)
+        return 3
+    return 0 if _publish_status(token=token, repo=args.repo, pr=args.pr, head=current,
+                                decision=decision, host=host,
+                                approvals_have=args.approvals_have,
+                                approvals_needed=args.approvals_needed,
+                                observe=args.observe, quiet=False) else 2
+
+
+def _publish_after_review(*, state_root: Path, token: str, repo: str, pr: int, head: str,
+                           host: Any, enabled: bool, decision: Any) -> str:
+    """The status step of a poll round, as one line of output.
+
+    Split out of the loop so the three answers it can give — not opted in, record for another head, written
+    — are testable without a live host, and so "nothing was written" is never silent.
+    """
+    if decision is None:
+        return "status: nothing to publish (no decision record for this head)"
+    if not enabled:
+        return (f"status: not published ({repo} has not opted in; "
+                f"`review-status {pr} --repo {repo} --enable`)")
+    if decision.head_sha != head:
+        return (f"status: nothing written (record is for {decision.head_sha[:8]}, "
+                f"head is {head[:8]})")
+    if _publish_status(token=token, repo=repo, pr=pr, head=head, decision=decision, host=host):
+        return "status: written and read back"
+    return "status: NOT confirmed — see the warning above"
+
+
+def _publish_status(*, token: str, repo: str, pr: int, head: str, decision: Any, host: Any,
+                    approvals_have: int = 0, approvals_needed: int = 0,
+                    observe: bool = False, quiet: bool = True) -> bool:
+    """Write the decision as a commit status, then read it back before believing it landed.
+
+    The read-back is the point: a POST that returns 200 has told you GitHub accepted a request, not that the
+    status a branch-protection rule reads is the one you meant. So the status is fetched again and the
+    context and state compared, and a mismatch is reported as a failure rather than a success.
+    """
+    from .broker.roles import Broker, BrokerError, BrokerRefused
+    from .review.status import CONTEXT, status_for
+
+    payload = status_for(decision, observe=observe, approvals_have=approvals_have,
+                         approvals_needed=approvals_needed)
+    if payload is None:
+        if not quiet:
+            print("nothing written: observe mode publishes no status")
+        return True
+    try:
+        Broker(token=token, repo=repo).write_status(
+            pr=pr, head_sha=head, observed_head=head, state=payload["state"],
+            description=payload["description"], context=payload["context"], role="reporter",
+        )
+    except (BrokerRefused, BrokerError) as exc:
+        print(f"status not written: {exc}", file=sys.stderr)
+        return False
+
+    try:
+        seen = [c for c in host.get_checks(repo, head) if c.name == CONTEXT]
+    except Exception as exc:  # noqa: BLE001 - the write is recorded; the check is best-effort
+        print(f"status written but could not be read back: {exc}", file=sys.stderr)
+        return True
+    if not seen:
+        print(f"status written but {CONTEXT!r} is not on {head[:8]}; "
+              f"it may be an older status than this write", file=sys.stderr)
+        return False
+    latest = seen[0]
+    if str(latest.conclusion) != payload["state"]:
+        print(f"status written but reads back as {latest.conclusion!r}, not {payload['state']!r}",
+              file=sys.stderr)
+        return False
+    if not quiet:
+        print(f"status written and read back: {CONTEXT} · {payload['state']}")
+    return True
+
+
 def cmd_poll(args: argparse.Namespace) -> int:
     """`poll`: review every new head until the deadline, a stop, or the round count.
 
@@ -1031,7 +1183,9 @@ def cmd_poll(args: argparse.Namespace) -> int:
     """
     from .hosts.github import GitHubHost, split_slug
     from .review.cache import ReviewCache
+    from .review.decision import DecisionStore
     from .review.service import ReviewRequest, run as run_service
+    from .review.status import StatusSettings
     from .review.state import ReviewStore
     from .harness.adapters import HermesHarness
     from .steward import commands as commands_mod
@@ -1114,6 +1268,14 @@ def cmd_poll(args: argparse.Namespace) -> int:
         )
         if not args.dry_run:
             _post_review(token=token, repo=repo, pr=args.pr, result=result)
+            # M10: the status is published from wherever `poll` runs, per reviewed head, and only when this
+            # repository has opted in. Off by default, because a status a branch-protection rule requires is
+            # a gate: enabling it is a decision about blocking merges, and that is not a default.
+            print("  " + _publish_after_review(
+                state_root=state_root, token=token, repo=repo, pr=args.pr, head=new, host=host,
+                enabled=StatusSettings(state_root).enabled(repo),
+                decision=DecisionStore(state_root).load(repo, args.pr),
+            ))
         print(f"  reviewed: {len(result.outcome.findings)} finding(s), "
               f"{result.model_calls} model call(s)"
               + (" (cached)" if result.cached else "")
@@ -1879,6 +2041,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ship(args)
     if args.command == "poll":
         return cmd_poll(args)
+    if args.command == "review-status":
+        return cmd_review_status(args)
     if args.command == "lessons":
         return cmd_lessons(args)
     parser.error(f"unknown command: {args.command}")

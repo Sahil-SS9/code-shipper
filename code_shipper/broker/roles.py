@@ -42,7 +42,7 @@ ROLE_OPS: dict[str, frozenset[str]] = {
     # path would then both comment and gate), and approver must not either (a role that can both approve
     # and set the gate is the composition the design forbids). Being separate also means it is separately
     # revocable without touching the review path.
-    "reporter": frozenset({"write_check_run", "comment"}),
+    "reporter": frozenset({"write_check_run", "write_commit_status", "comment"}),
 }
 # `write_check_run` is NOT forbidden any more: D13 was approved with ten limits, implemented in
 # `review/check.py` and enforced here. Everything that can end a pull request's life stays forbidden.
@@ -479,6 +479,55 @@ class Broker:
             pr=pr,
             expected_head=head_sha,
             path=f"/repos/{self.repo}/check-runs",
+            payload=payload,
+        )
+
+    def write_status(
+        self,
+        *,
+        pr: int,
+        head_sha: str,
+        observed_head: str,
+        state: str,
+        description: str = "",
+        context: str = "",
+        role: str = "reporter",
+    ) -> dict[str, Any]:
+        """Write one commit status for this head (M10, D-W1/D-W2).
+
+        A commit status rather than a check run: GitHub accepts check runs only from a GitHub App, and this
+        tool authenticates with a personal token, so the check-run path fails for real users. The context is
+        fixed, which is what makes a retry safe — a second write is the same status with a new state, not a
+        second status.
+
+        The exact-head check runs first: a status on a SHA that is not the head describes a tree nobody is
+        merging, and would gate a commit that no longer exists.
+        """
+        from ..review.check import CheckRefused, assert_sha_is_head
+        from ..review.status import ALLOWED_STATUS_STATES, CONTEXT
+
+        try:
+            assert_sha_is_head(requested=head_sha, observed_head=observed_head)
+        except CheckRefused as exc:
+            self._authorise(role, "write_commit_status", repo=self.repo, pr=pr)
+            raise BrokerRefused(exc.code, exc.detail) from None
+
+        if state not in ALLOWED_STATUS_STATES:
+            self._authorise(role, "write_commit_status", repo=self.repo, pr=pr)
+            raise BrokerRefused("bad_status_state", f"{state!r} is not a commit status state")
+
+        payload: dict[str, Any] = {
+            "state": state,
+            "context": context or CONTEXT,
+            "description": description[:140],
+        }
+        self._authorise(role, "write_commit_status", repo=self.repo, pr=pr)
+        return self._send(
+            role=role,
+            op="write_commit_status",
+            pr=pr,
+            expected_head=head_sha,
+            path=f"/repos/{self.repo}/statuses/{head_sha}",
             payload=payload,
         )
 

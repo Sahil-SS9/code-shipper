@@ -187,7 +187,7 @@ py -3 -m unittest discover -s tests -t . -q
 
 | Platform | Unit tests | A real contained fix run |
 |---|---|---|
-| Linux | **yes** — 1668 tests, 3.11 / 3.12 / 3.13, run locally | yes |
+| Linux | **yes** — 1695 tests, 3.11 / 3.12 / 3.13, run locally | yes |
 | macOS | **last passed on CI at `ccfbefa`; untested since** | no |
 | Windows | **last passed on CI at `ccfbefa`; untested since** | no |
 
@@ -255,6 +255,37 @@ Two rules:
 
 The defence does not rely on a token being unable to merge. It relies on the token never reaching the
 agent, and on your branch rules deciding what happens if one ever did.
+
+### Publish the review result as a commit status
+
+Code-Shipper can publish its decision as a GitHub **commit status** with the fixed context
+`code-shipper/review`, so a branch-protection rule can require it. A commit status, not a check run:
+GitHub accepts check runs only from a GitHub App, and Code-Shipper uses a personal token.
+
+What the status says — and it is always the same answer the saved decision gives:
+
+| The review | Status | Description |
+|---|---|---|
+| a confirmed or still-open important finding | `failure` | how many findings to fix |
+| finished, nothing to act on | `success` | names any approvals your rules still need; never claims approval |
+| unfinished (cut off, unresolved, out of time) | `error` | why it did not finish |
+| observe mode | nothing written | — |
+
+Publishing is **off by default and opt-in per repository**, because a required status blocks merges:
+
+```
+code-shipper review-status 25 --repo owner/name              # print the exact payload, write nothing
+code-shipper review-status 25 --repo owner/name --post       # write it, then read it back
+code-shipper review-status 25 --repo owner/name --enable     # let `poll` publish it each round
+```
+
+`poll` publishes from wherever **it** runs, once per reviewed head. If polling stops, a required status goes
+stale or missing — and a missing required status blocks merging. That is the intended direction: it fails
+closed, not open. If you want the gate to clear without a human watching, run `poll` somewhere that stays up.
+
+Two writes on one head are the same status with a new state, not two statuses: the context is fixed, and a
+combined status is the latest per context. Retrying is therefore safe, and a status written for a head the
+pull request has moved past is refused rather than published.
 
 Surfaces: a scriptable CLI, a terminal board and a Hermes Desktop page share one state and action
 service. All three read the **stored review state** for a pull request — the same state `review`, `poll`
