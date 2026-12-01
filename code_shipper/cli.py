@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 from typing import Any
 from pathlib import Path
 
@@ -1139,7 +1140,7 @@ def cmd_review_status(args: argparse.Namespace) -> int:
 
 
 def _publish_after_review(*, state_root: Path, token: str, repo: str, pr: int, head: str,
-                           host: Any, enabled: bool, decision: Any) -> str:
+                           host: Any, enabled: bool, decision: Any, approvals: Any = None) -> str:
     """The status step of a poll round, as one line of output.
 
     Split out of the loop so the three answers it can give — not opted in, record for another head, written
@@ -1153,9 +1154,53 @@ def _publish_after_review(*, state_root: Path, token: str, repo: str, pr: int, h
     if decision.head_sha != head:
         return (f"status: nothing written (record is for {decision.head_sha[:8]}, "
                 f"head is {head[:8]})")
-    if _publish_status(token=token, repo=repo, pr=pr, head=head, decision=decision, host=host):
-        return "status: written and read back"
-    return "status: NOT confirmed — see the warning above"
+    # The review status carries the evaluated approval counts, so its description and the approvals status
+    # cannot tell two different stories about the same head.
+    have = int(getattr(approvals, "present", 0) or 0)
+    needed = int(getattr(approvals, "required", 0) or 0)
+    review_ok = _publish_status(token=token, repo=repo, pr=pr, head=head, decision=decision, host=host,
+                                approvals_have=have, approvals_needed=needed)
+    lines = ["status: written and read back" if review_ok
+             else "status: NOT confirmed — see the warning above"]
+    if approvals is not None:
+        lines.append(_publish_approvals(token=token, repo=repo, pr=pr, head=head, approvals=approvals,
+                                        host=host))
+    return "; ".join(lines)
+
+
+def _publish_approvals(*, token: str, repo: str, pr: int, head: str, approvals: Any, host: Any) -> str:
+    """Write the approvals status, and say what happened in one line.
+
+    Same rules as the review status: built for the PR's current head or not at all, written through the
+    reporter op, read back before it is believed.
+    """
+    from .broker.roles import Broker, BrokerError, BrokerRefused
+    from .review.approvals_status import APPROVALS_CONTEXT, approvals_status_for
+
+    if getattr(approvals, "head_sha", "") and approvals.head_sha != head:
+        return (f"approvals status: nothing written (evaluated {approvals.head_sha[:8]}, "
+                f"head is {head[:8]})")
+    payload = approvals_status_for(approvals)
+    if payload is None:
+        return "approvals status: nothing written (observe mode or a policy that does not enforce)"
+    try:
+        Broker(token=token, repo=repo).write_status(
+            pr=pr, head_sha=head, observed_head=head, state=payload["state"],
+            description=payload["description"], context=payload["context"], role="reporter",
+        )
+    except (BrokerRefused, BrokerError) as exc:
+        return f"approvals status: NOT written — {exc}"
+
+    try:
+        seen = [c for c in host.get_checks(repo, head) if c.name == APPROVALS_CONTEXT]
+    except Exception as exc:  # noqa: BLE001 - the write is recorded; the check is best-effort
+        return f"approvals status: written but could not be read back ({exc})"
+    if not seen:
+        return f"approvals status: written but {APPROVALS_CONTEXT!r} is not on {head[:8]}"
+    if str(seen[0].conclusion) != payload["state"]:
+        return (f"approvals status: written but reads back as {seen[0].conclusion!r}, "
+                f"not {payload['state']!r}")
+    return f"approvals status: {payload['state']} (read back)"
 
 
 def _publish_status(*, token: str, repo: str, pr: int, head: str, decision: Any, host: Any,
@@ -1297,14 +1342,6 @@ def cmd_poll(args: argparse.Namespace) -> int:
         )
         if not args.dry_run:
             _post_review(token=token, repo=repo, pr=args.pr, result=result)
-            # M10: the status is published from wherever `poll` runs, per reviewed head, and only when this
-            # repository has opted in. Off by default, because a status a branch-protection rule requires is
-            # a gate: enabling it is a decision about blocking merges, and that is not a default.
-            print("  " + _publish_after_review(
-                state_root=state_root, token=token, repo=repo, pr=args.pr, head=new, host=host,
-                enabled=StatusSettings(state_root).enabled(repo),
-                decision=DecisionStore(state_root).load(repo, args.pr),
-            ))
         print(f"  reviewed: {len(result.outcome.findings)} finding(s), "
               f"{result.model_calls} model call(s)"
               + (" (cached)" if result.cached else "")
@@ -1315,10 +1352,34 @@ def cmd_poll(args: argparse.Namespace) -> int:
         # Approvals re-evaluation happens in the same round as the review, from the same head, so the
         # comment and the review can never describe different commits. A refusal here stops the
         # approvals half, not the review: the review already happened and its result is true.
+        evaluation = None
+        try:
+            evaluation = _evaluate_approvals(host=host, repo=repo, pr=args.pr)
+        except ApprovalRefused as exc:
+            print(f"  approvals refused: {exc}", file=sys.stderr)
+        approval_check = None
+        if not args.dry_run:
+            from .review.approvals_status import ApprovalCheck
+
+            approval_check = (evaluation.check if evaluation is not None
+                              else ApprovalCheck(evaluated=False,
+                                                 errors=("the approvals evaluation was refused",)))
+            # M10/M11: both statuses are published from wherever `poll` runs, per reviewed head, and only
+            # when this repository has opted in. Off by default, because a status a branch-protection rule
+            # requires is a gate: enabling it is a decision about blocking merges, not a sensible default.
+            #
+            # The review status is published with the *evaluated* approval counts, so its description cannot
+            # claim "nothing outstanding" while the approvals status next to it says otherwise.
+            print("  " + _publish_after_review(
+                state_root=state_root, token=token, repo=repo, pr=args.pr, head=new, host=host,
+                enabled=StatusSettings(state_root).enabled(repo),
+                decision=DecisionStore(state_root).load(repo, args.pr),
+                approvals=approval_check,
+            ))
         try:
             _reevaluate_approvals(host=host, repo=repo, pr=args.pr, token=token,
-                                  dry_run=args.dry_run)
-        except ApprovalRefused as exc:
+                                  dry_run=args.dry_run, evaluation=evaluation)
+        except ApprovalRefused as exc:  # a refusal inside the shared evaluation path
             print(f"  approvals refused: {exc}", file=sys.stderr)
 
     outcome = poll(
@@ -1382,35 +1443,57 @@ class ApprovalRefused(Exception):
     """The approvals policy cannot be located or applied. Refused, never defaulted."""
 
 
-def _reevaluate_approvals(
-    *, host: Any, repo: str, pr: int, token: str, dry_run: bool = False
-) -> dict:
-    """Re-evaluate approvals for this PR and create or update the one status comment.
+@dataclass
+class ApprovalEvaluation:
+    """One approvals evaluation, carrying the head it describes.
 
-    One comment per PR, edited in place. A push that re-posts would bury the current state under its
-    own history, so an unchanged body is not posted at all.
+    The head is part of the answer, not decoration: a status has to be refused when the answer describes a
+    tree the pull request has moved past, and an evaluation without a head cannot be checked that way.
     """
-    from .approvals.comment import find_existing, render, should_update
+
+    head_sha: str = ""
+    verdict: Any = None
+    facts: Any = None
+    policy: Any = None
+    error: str = ""
+
+    @property
+    def check(self) -> Any:
+        from .review.approvals_status import ApprovalCheck
+
+        if self.error or self.verdict is None:
+            return ApprovalCheck(head_sha=self.head_sha, evaluated=False,
+                                 errors=(self.error or "no evaluation",))
+        v = self.verdict
+        return ApprovalCheck(
+            head_sha=self.head_sha,
+            required=int(getattr(v, "required", 0)),
+            present=int(getattr(v, "present", 0)),
+            satisfied=bool(getattr(v, "satisfied", False)),
+            blocked=bool(getattr(v, "blocked", False)),
+            block_reason=str(getattr(v, "block_reason", "")),
+            observe_only=bool(getattr(v, "observe_only", False)),
+            errors=tuple(getattr(v, "errors", ()) or ()),
+            evaluated=bool(getattr(v, "evaluated", True)),
+        )
+
+
+def _evaluate_approvals(*, host: Any, repo: str, pr: int) -> "ApprovalEvaluation":
+    """The approvals policy against this pull request, with the whole working shown.
+
+    Extracted from `_reevaluate_approvals` so the statuses and the comment can share one evaluation per round.
+    Two evaluations per round would be two answers about two instants, and the head rule exists precisely
+    because those can differ.
+    """
     from .approvals.evaluate import Facts, evaluate
     from .approvals.policy import PolicyError, parse
     from .approvals.shared import merge
-    from .broker.roles import Broker, BrokerError, BrokerRefused
 
     # The policy is read at the PR's BASE COMMIT, never from the PR, never from the repository default,
-    # and never from a branch *name*.
-    #
-    # Three separate reasons, all measured or required:
-    # - The PR must not govern itself (T-ADV-01).
-    # - The repository default is the wrong base for any PR against a non-default branch. This was a
-    #   real defect: PR #25's policy lived on demo/base and was reported absent.
-    # - A branch name is not a fixed reference. Reading "the branch" can return a policy that changed
-    #   after the head being evaluated, so the verdict and the code it describes can drift apart. The
-    #   exact-head principle applies to the policy as much as to the diff.
-    #
-    # A missing base_ref is refused rather than defaulted: `base_ref or default_branch` silently
-    # restored the very bug above whenever the field was absent, and a fallback that reintroduces a
-    # fixed defect under a slightly different input is not a fallback, it is the defect.
+    # and never from a branch *name*: a PR must not govern itself, the repository default is the wrong base
+    # for a PR against a non-default branch, and a branch name can move after the head being evaluated.
     pr_obj = host.get_pr(repo, pr)
+    head_sha = str(getattr(pr_obj, "head_sha", "") or "")
     base_ref = str(getattr(pr_obj, "base_ref", "") or "").strip()
     if not base_ref:
         raise ApprovalRefused(
@@ -1424,10 +1507,6 @@ def _reevaluate_approvals(
             f"this pull request reports no base commit for {base_ref}, so the policy cannot be read at "
             "a fixed reference. Refusing rather than reading a branch name, which can move."
         )
-    # `pr.base.sha` is GitHub's merge base, not the tip of the base branch: the API returned
-    # 2e9e11ad for a branch whose tip was 514cc54b. Reading the policy there would apply a stale
-    # policy — the tip's policy had already changed from count-2-with-one-approver to something valid.
-    # So resolve the branch to its current commit once, and read the policy at that fixed SHA.
     try:
         base_sha = host.resolve_ref(repo, base_ref) or base_sha
     except Exception:  # noqa: BLE001 - fall back to the reported sha rather than a branch name
@@ -1451,7 +1530,7 @@ def _reevaluate_approvals(
         local = parse(local_text, source="base") if local_text else None
     except PolicyError as exc:
         print(f"  approvals: the policy is invalid: {exc}")
-        return {"state": "error", "reason": str(exc)}
+        return ApprovalEvaluation(head_sha=head_sha, error=str(exc))
 
     merged = merge(central, local, repo=repo)
     for refusal in merged.refused:
@@ -1467,8 +1546,32 @@ def _reevaluate_approvals(
         edits_policy="code-shipper.yml" in files or ".code-shipper/approvals.yml" in files,
     )
     verdict = evaluate(merged.policy, facts)
-    comment = render(verdict, facts=facts, policy=merged.policy)
     print(f"  approvals: {verdict.summary()}")
+    return ApprovalEvaluation(head_sha=head_sha, verdict=verdict, facts=facts, policy=merged.policy)
+
+
+def _reevaluate_approvals(
+    *, host: Any, repo: str, pr: int, token: str, dry_run: bool = False,
+    evaluation: "ApprovalEvaluation | None" = None,
+) -> dict:
+    """Re-evaluate approvals for this PR and create or update the one status comment.
+
+    One comment per PR, edited in place. A push that re-posts would bury the current state under its
+    own history, so an unchanged body is not posted at all.
+    """
+    from .approvals.comment import find_existing, render, should_update
+    from .broker.roles import Broker, BrokerError, BrokerRefused
+
+    # One evaluation per round, shared with the statuses. The reasoning for reading the policy at the base
+    # *commit* rather than a branch name now lives in `_evaluate_approvals`, which is the only place that
+    # reads it — a second copy of that rule is a second place for it to drift.
+    if evaluation is None:
+        evaluation = _evaluate_approvals(host=host, repo=repo, pr=pr)
+    if evaluation.verdict is None:
+        print(f"  approvals: not evaluated ({evaluation.error}); nothing posted")
+        return {"body": "", "should_post": False, "state": "error"}
+    verdict = evaluation.verdict
+    comment = render(verdict, facts=evaluation.facts, policy=evaluation.policy)
 
     if dry_run:
         print("  approvals: dry run, nothing posted")
