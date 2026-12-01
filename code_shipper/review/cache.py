@@ -74,7 +74,8 @@ class ReviewCache:
         return payload.get("review")
 
     def put(self, repo: str, head_sha: str, review: dict[str, Any], *,
-            level: str = "", scope: str = "", policy_revision: str = "") -> None:
+            level: str = "", scope: str = "", policy_revision: str = "",
+            decision: dict[str, Any] | None = None) -> None:
         """Write the cache entry with a plain write, deliberately.
 
         Everywhere else in this tree a plain `write_text` is a bug, because a torn file read as empty and
@@ -94,6 +95,10 @@ class ReviewCache:
                 json.dumps({"repo": repo, "head_sha": head_sha, "cached_at": time.time(),
                             "level": level, "scope": scope,
                             "policy_revision": policy_revision,
+                            # The decision this entry's review produced. Without it a cache hit could only
+                            # report the level and the counts, and a record built from an empty outcome said
+                            # `clear` over an open finding (measured at 78f83bc).
+                            "decision": decision or {},
                             "review": review}, sort_keys=True),
                 encoding="utf-8",
             )
@@ -108,6 +113,8 @@ class ReviewCache:
         Level, scope and policy revision must all match. An entry that recorded none of them — one written
         before this existed, or by a caller that did not say — never matches: it cannot show that it
         answered the question being asked, and a cache that guesses is worse than a cache that misses.
+
+        Returns the whole entry, so a hit can also read the ``decision`` the cached review produced.
         """
         path = self._path(repo, head_sha)
         try:
@@ -123,7 +130,11 @@ class ReviewCache:
         if payload.get("policy_revision") != policy_revision:
             return None
         review = payload.get("review")
-        return review if isinstance(review, dict) else None
+        if not isinstance(review, dict):
+            return None
+        entry = dict(payload)
+        entry["review"] = review
+        return entry
 
     def clear(self, repo: str | None = None) -> int:
         removed = 0

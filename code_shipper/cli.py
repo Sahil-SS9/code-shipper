@@ -804,14 +804,18 @@ def _review_exit_code(outcome) -> int:
     An incomplete review outranks findings: a partial review's findings are real, but the caller must not
     treat the review as done either. Matches `cli_view.exit_code`, which is what the surfaces use.
 
-    Truncation outranks the error code. A run that could not show every file has an error saying so, but
-    it is not a tool failure — it reviewed what it could and must be retried or scoped down, which is what
-    3 means. Without this line a truncated review exits 2 and tells a wrapper the tool is broken.
+    Truncation alone does not outrank the error code, and it does not hide it either. A run that could not
+    show every file has a note saying so, and if that is the *only* thing wrong it exits 3: it reviewed what
+    it could and must be retried or scoped down, which is what 3 means. If anything else also failed — a lens
+    or verifier error — the run exits 2, because a real failure reported as "merely incomplete" invites a
+    retry that will fail the same way (measured at 78f83bc, where truncation masked a lens failure).
     """
     from .surfaces.cli_view import EXIT_CLEAN, EXIT_ERROR, EXIT_FINDINGS, EXIT_INCOMPLETE
 
     if outcome.truncated_paths:
-        return EXIT_INCOMPLETE
+        note = getattr(outcome, "truncation_note", "")
+        others = [e for e in outcome.errors if e != note]
+        return EXIT_ERROR if others else EXIT_INCOMPLETE
     if outcome.errors and not outcome.complete:
         return EXIT_ERROR
     if not outcome.complete:

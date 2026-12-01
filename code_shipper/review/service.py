@@ -15,12 +15,12 @@ is not a feature. The order is deliberate:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from ..hosts.base import Diff
 from .cache import ReviewCache, policy_revision
-from .decision import DecisionStore, build
+from .decision import Decision, DecisionStore, build, publish_state
 from .engine import ReviewOutcome, review as run_review
 from .filters import PathFilter, summarise_skipped
 from .incremental import Scoped, restrict
@@ -154,19 +154,65 @@ def _coverage(diff: Diff, ignored: list[str], findings: list[Any], *,
 
 
 def _write_decision(result: ReviewResult, request: ReviewRequest,
-                    store: ReviewStore | None) -> None:
+                    store: ReviewStore | None,
+                    *, cached: dict | None = None, decision: Decision | None = None) -> None:
     """M9: one record per revision, written by the run that made it.
 
     A caller with no store has nowhere to write one, and a review must never fail because a record could
     not be written — the same rule the state store follows. The failure is named in the outcome rather
     than swallowed, so a run that lost its record says so.
+
+    ``cached`` is the decision fragment stored with the cache entry. Its findings are what the cached
+    review concluded; the open counts are re-read from state, because those belong to the pull request now
+    rather than to the run that first found them. An entry written before the fragment existed has none, and
+    the record falls back to this run's (empty) outcome — the gate still refuses `clear` while anything is
+    open, so the fallback is imprecise rather than unsafe.
     """
     if store is None:
         return
+    decision = decision if decision is not None else build(result, request)
+    if cached:
+        carried = Decision.from_dict(cached)
+        decision = replace(
+            carried,
+            # This run's facts, not the cached run's.
+            requested_level=request.level,
+            head_sha=request.head_sha,
+            base_sha=str(getattr(request, "base_sha", "") or ""),
+            open_important=decision.open_important,
+            open_pre_existing=decision.open_pre_existing,
+            cached=True,
+            created_at=decision.created_at,
+        )
+        if decision.complete and not decision.truncated and not decision.timed_out:
+            decision = _with_open_rows(decision, result)
+        decision = replace(decision, published_state=publish_state(decision))
     try:
-        DecisionStore(store.base).save(build(result, request))
+        DecisionStore(store.base).save(decision)
     except OSError as exc:  # noqa: BLE001 - a lost record is not a failed review
         result.outcome.errors.append(f"decision record not written: {exc}")
+
+
+def _with_open_rows(decision: Decision, result: ReviewResult) -> Decision:
+    """Add rows for findings still open on the PR that the carried record does not mention.
+
+    The cached fragment is about the review, not the pull request: a finding confirmed on an earlier head
+    is absent from it, and the record must still show what is open.
+    """
+    known = {row.get("fingerprint", "") for row in decision.findings}
+    rows = list(decision.findings)
+    for key, stored in (getattr(result.state, "open_all", {}) or {}).items():
+        identity = str(key or "")
+        if not identity or identity in known:
+            continue
+        rows.append({
+            "path": str((stored or {}).get("path", "")),
+            "line": int((stored or {}).get("line", 0) or 0),
+            "severity": str((stored or {}).get("severity", "")),
+            "title": str((stored or {}).get("title", "")),
+            "outcome": "confirmed", "posted": False, "open": True, "fingerprint": identity,
+        })
+    return replace(decision, findings=tuple(rows))
 
 
 def run(
@@ -283,22 +329,25 @@ def run(
         hit = cache.match(request.repo, request.head_sha, level=request.level, scope=scope_key,
                           policy_revision=policy)
         if hit is not None:
+            cached_review = hit.get("review") or {}
             outcome = ReviewOutcome(
-                level=hit.get("level", request.level),
-                lenses_run=list(hit.get("lenses_run") or []),
-                raw_findings=hit.get("raw_findings", 0),
-                confirmed=hit.get("confirmed", 0),
-                dropped_unverified=hit.get("dropped_unverified", 0),
-                complete=hit.get("complete", True),
-                errors=list(hit.get("errors") or []),
+                level=cached_review.get("level", request.level),
+                lenses_run=list(cached_review.get("lenses_run") or []),
+                raw_findings=cached_review.get("raw_findings", 0),
+                confirmed=cached_review.get("confirmed", 0),
+                dropped_unverified=cached_review.get("dropped_unverified", 0),
+                complete=cached_review.get("complete", True),
+                errors=list(cached_review.get("errors") or []),
             )
             result = ReviewResult(
                 outcome=outcome, state=state, cached=True, profile=profile,
                 union_important=tuple(sorted(state.important_fingerprints())),
             )
             # A cached answer is still this revision's decision, and a publisher reads the record, not the
-            # cache. It says `cached: true` rather than pretending to be a fresh run.
-            _write_decision(result, request, store)
+            # cache. It says `cached: true` rather than pretending to be a fresh run, and it keeps the
+            # findings the cached review reported — a record built from an empty outcome published `clear`
+            # over an open important finding (measured at 78f83bc).
+            _write_decision(result, request, store, cached=hit.get("decision") or None)
             return result
 
     outcome = run_review(
@@ -322,10 +371,6 @@ def run(
     # touches whether verification ran — that is depth's job, and depth already ran it.
     if not PROFILES[profile]["post_nits"] and outcome.plan is not None:
         outcome.plan = outcome.plan.without_nits()
-
-    if cache is not None and outcome.complete:
-        cache.put(request.repo, request.head_sha, outcome.as_dict(),
-                  level=request.level, scope=scope_key, policy_revision=policy)
 
     state = advance(
         state,
@@ -390,5 +435,13 @@ def run(
         effort=effort_payload,
     )
 
-    _write_decision(result, request, store)
+    decision = build(result, request)
+    if cache is not None and outcome.complete:
+        # The decision goes into the entry, so a later hit reports what this review found rather than an
+        # empty outcome. Written after the record is built and before it is saved: the entry describes the
+        # review, so it must not depend on where the record ends up.
+        cache.put(request.repo, request.head_sha, outcome.as_dict(),
+                  level=request.level, scope=scope_key, policy_revision=policy,
+                  decision=decision.as_dict())
+    _write_decision(result, request, store, decision=decision)
     return result

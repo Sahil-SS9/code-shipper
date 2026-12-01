@@ -52,6 +52,10 @@ class ReviewOutcome:
     # anything past the inline cap. `plan.to_post` is what the comment shows; this is what the review
     # believed, which is what state and the decision record need.
     confirmed_findings: list[Finding] = field(default_factory=list)
+    # The truncation message, kept as its own value as well as in `errors`. Surfaces print `errors`, but the
+    # exit code has to tell "cut off" from "cut off and something else broke", and matching on message text
+    # to decide that is how the two get confused.
+    truncation_note: str = ""
     plan: PostingPlan | None = None
     complete: bool = True
     errors: list[str] = field(default_factory=list)
@@ -444,10 +448,11 @@ def review(
         not_shown = len(outcome.truncated_paths)
         plural = "file was" if not_shown == 1 else "files were"
         outcome.complete = False
-        outcome.errors.append(
+        outcome.truncation_note = (
             f"diff truncated: {not_shown} {plural} not shown to any lens "
             f"(MAX_DIFF_CHARS cut), so this review did not cover the whole change"
         )
+        outcome.errors.append(outcome.truncation_note)
 
     for lens in select(level):
         outcome.lenses_run.append(lens.name)

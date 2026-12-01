@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from ..atomic import write_json_atomic
+from .fingerprint import fingerprint
 
 # The three outcomes a finding can have. `dropped` means a verdict was given and it was not "confirmed"
 # (refuted or unsure); `unresolved` means the verifier said nothing at all, which is also why such a run is
@@ -39,17 +40,44 @@ UNRESOLVED = "unresolved"
 TIME_RAN_OUT = ("timed out", "timeout", "budget exhausted", "out of time")
 
 
-def _row(finding: Any, outcome: str, *, posted: bool = False) -> dict[str, Any]:
+def _row(finding: Any, outcome: str, *, posted: bool = False, open_: bool = False) -> dict[str, Any]:
+    path = str(getattr(finding, "path", ""))
+    title = str(getattr(finding, "title", ""))
+    evidence = str(getattr(finding, "evidence", ""))
     return {
-        "path": str(getattr(finding, "path", "")),
+        "path": path,
         "line": int(getattr(finding, "line", 0) or 0),
         "severity": str(getattr(finding, "severity", "")),
-        "title": str(getattr(finding, "title", "")),
+        "title": title,
         "outcome": outcome,
         # False for a confirmed finding the comment leaves out — a pre-existing note, or one past the
         # inline cap. `confirmed` and `posted` are different facts and the record keeps both.
         "posted": bool(posted),
+        # True for a finding that was already open on the PR and was not reported again this run. Without
+        # these rows a clean incremental pass records nothing at all, which is how it published `clear`.
+        "open": bool(open_),
+        # The identity state uses. Two lenses reporting the same bug are one finding, and counting rows
+        # without it said `confirmed_important: 2` for a single defect (measured at 78f83bc).
+        "fingerprint": getattr(finding, "fingerprint", "") or fingerprint(
+            path=path, title=title, evidence=evidence),
     }
+
+
+def _dedupe(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per finding identity, first row wins.
+
+    Order matters for the reader, not for the count: rows arrive as confirmed, then dropped, then
+    unresolved, then still-open, so a finding reported twice keeps its strongest outcome.
+    """
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        key = row["fingerprint"] or f'{row["path"]}:{row["line"]}:{row["title"]}'
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(row)
+    return out
 
 
 @dataclass(frozen=True)
@@ -165,11 +193,31 @@ def build(result: Any, request: Any, *, now: float | None = None) -> Decision:
     unresolved = list(outcome.unresolved_findings)
 
     posted_ids = {getattr(f, "id", "") for f in posted}
-    findings = [_row(f, CONFIRMED, posted=getattr(f, "id", "") in posted_ids) for f in confirmed]
-    findings += [_row(f, DROPPED) for f in dropped]
-    findings += [_row(f, UNRESOLVED) for f in unresolved]
+    rows = [_row(f, CONFIRMED, posted=getattr(f, "id", "") in posted_ids) for f in confirmed]
+    rows += [_row(f, DROPPED) for f in dropped]
+    rows += [_row(f, UNRESOLVED) for f in unresolved]
 
     open_all = getattr(result.state, "open_all", {}) or {}
+    # Findings still open from earlier revisions of this PR. A clean incremental pass that touched other
+    # files reports none of them, and a record built only from this run's findings then says nothing at all
+    # — which is how it published `clear` over an open important defect (measured at 78f83bc).
+    known = {row["fingerprint"] for row in rows}
+    for key, stored in open_all.items():
+        identity = str(key or "")
+        if not identity or identity in known:
+            continue
+        rows.append({
+            "path": str((stored or {}).get("path", "")),
+            "line": int((stored or {}).get("line", 0) or 0),
+            "severity": str((stored or {}).get("severity", "")),
+            "title": str((stored or {}).get("title", "")),
+            "outcome": CONFIRMED,
+            "posted": False,
+            "open": True,
+            "fingerprint": identity,
+        })
+    findings = _dedupe(rows)
+
     errors = list(outcome.errors)
     lowered = " ".join(errors).lower()
     decision = Decision(
