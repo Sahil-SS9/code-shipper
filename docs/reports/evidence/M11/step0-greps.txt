@@ -1,0 +1,75 @@
+STEP 0 — M11 (HEAD at start a883fececdacfa1e4b1d92beca6e6335256046fc)
+
+$ grep -rn "nothing was posted" --include=*.py .
+./code_shipper/approvals/report.py:106:        lines.append(f"Read-only: nothing was posted. {NEVER_MERGES}")
+./code_shipper/cli.py:549:            # ("nothing was posted and no review state was stored") was false in the one place a user
+./code_shipper/cli.py:551:            print("dry run: nothing was posted")
+./code_shipper/cli.py:721:        print("nothing was posted and nothing was stored")
+./tests/test_review_local.py:123:        self.assertIn("nothing was posted and nothing was stored", out)
+./tests/test_dry_run_is_honest.py:5:    dry run: nothing was posted and no review state was stored
+./tests/test_dry_run_is_honest.py:92:        self.assertIn("nothing was posted", lowered)
+./tests/test_dry_run_is_honest.py:99:        self.assertNotIn("nothing was posted and no review state was stored", out.lower())
+
+$ grep -rn "approvals_have\|approvals_needed" --include=*.py code_shipper
+code_shipper/broker/roles.py:475:        approvals_have: int = 0,
+code_shipper/broker/roles.py:476:        approvals_needed: int = 0,
+code_shipper/broker/roles.py:496:            approvals_have=approvals_have, approvals_needed=approvals_needed,
+code_shipper/review/check.py:63:def title_for(state: str, *, complete: bool, approvals_have: int = 0,
+code_shipper/review/check.py:64:              approvals_needed: int = 0) -> str:
+code_shipper/review/check.py:73:        if approvals_needed > 0:
+code_shipper/review/check.py:75:                    f"({approvals_have} of {approvals_needed})")
+code_shipper/review/check.py:148:    approvals_have: int = 0
+code_shipper/review/check.py:149:    approvals_needed: int = 0
+code_shipper/review/check.py:162:            approvals_have=self.approvals_have, approvals_needed=self.approvals_needed,
+code_shipper/review/status.py:60:def description_for(decision: Decision, state: str, *, approvals_have: int = 0,
+code_shipper/review/status.py:61:                    approvals_needed: int = 0) -> str:
+code_shipper/review/status.py:70:    elif approvals_needed > 0:
+code_shipper/review/status.py:72:        text = title_for("approvals-blocked", complete=True, approvals_have=approvals_have,
+code_shipper/review/status.py:73:                         approvals_needed=approvals_needed)
+code_shipper/review/status.py:85:def status_for(decision: Decision, *, observe: bool = False, approvals_have: int = 0,
+code_shipper/review/status.py:86:               approvals_needed: int = 0) -> dict[str, Any] | None:
+code_shipper/review/status.py:101:        "description": description_for(decision, state, approvals_have=approvals_have,
+code_shipper/review/status.py:102:                                       approvals_needed=approvals_needed),
+code_shipper/surfaces/cli_view.py:149:    if projection.approvals_needed_count:
+code_shipper/surfaces/cli_view.py:150:        summary.append(f"approvals {projection.approvals_have} of "
+code_shipper/surfaces/cli_view.py:151:                       f"{projection.approvals_needed_count}")
+code_shipper/surfaces/desktop.py:290:    if projection.approvals_needed_count:
+code_shipper/surfaces/desktop.py:291:        counts["Approvals"] = f"{projection.approvals_have}/{projection.approvals_needed_count}"
+code_shipper/surfaces/fixtures.py:72:    approvals_have: int = 0,
+code_shipper/surfaces/fixtures.py:73:    approvals_needed_count: int = 2,
+code_shipper/surfaces/fixtures.py:89:    projection.approvals_have = approvals_have
+code_shipper/surfaces/fixtures.py:90:    projection.approvals_needed_count = approvals_needed_count
+code_shipper/surfaces/fixtures.py:91:    projection.approvals_needed = max(0, approvals_needed_count - approvals_have)
+code_shipper/surfaces/fixtures.py:134:    return _base(findings=[], approvals_state="blocked", approvals_have=0)
+code_shipper/surfaces/fixtures.py:138:    return _base(findings=[], approvals_state="satisfied", approvals_have=2,
+code_shipper/surfaces/projection.py:166:    approvals_have: int = 0
+code_shipper/surfaces/projection.py:167:    approvals_needed_count: int = 0
+code_shipper/surfaces/projection.py:168:    approvals_needed: int = 0
+code_shipper/surfaces/projection.py:210:            needed = self.approvals_needed or len(self.approvers_missing) or 1
+code_shipper/surfaces/projection.py:288:            ap_state, ap_sub = "done", f"{self.approvals_have} of {self.approvals_needed_count} met"
+code_shipper/surfaces/projection.py:293:            ap_sub = f"{self.approvals_have} of {self.approvals_needed_count}"
+code_shipper/cli.py:1127:    typed = (int(args.approvals_have), int(args.approvals_needed))
+code_shipper/cli.py:1140:    payload = status_for(decision, observe=args.observe, approvals_have=have, approvals_needed=needed)
+code_shipper/cli.py:1173:                         decision=decision, host=host, approvals_have=have,
+code_shipper/cli.py:1174:                         approvals_needed=needed, observe=args.observe, quiet=False)
+code_shipper/cli.py:1201:                                approvals_have=have, approvals_needed=needed)
+code_shipper/cli.py:1246:                    approvals_have: int = 0, approvals_needed: int = 0,
+code_shipper/cli.py:1257:    payload = status_for(decision, observe=observe, approvals_have=approvals_have,
+code_shipper/cli.py:1258:                         approvals_needed=approvals_needed)
+
+$ grep -rn "def publish_state\|def status_for\|class StatusSettings\|APPROVALS_CONTEXT" --include=*.py code_shipper
+code_shipper/review/decision.py:253:def publish_state(decision: "Decision", *, observe: bool = False) -> str:
+code_shipper/review/status.py:85:def status_for(decision: Decision, *, observe: bool = False, approvals_have: int = 0,
+code_shipper/review/status.py:106:class StatusSettings:
+code_shipper/review/approvals_status.py:37:APPROVALS_CONTEXT = "code-shipper/approvals"
+code_shipper/review/approvals_status.py:132:    return {"state": state, "context": APPROVALS_CONTEXT, "description": description}
+code_shipper/cli.py:1217:    from .review.approvals_status import APPROVALS_CONTEXT, approvals_status_for
+code_shipper/cli.py:1234:        seen = [c for c in host.get_checks(repo, head) if c.name == APPROVALS_CONTEXT]
+code_shipper/cli.py:1238:        return f"approvals status: written but {APPROVALS_CONTEXT!r} is not on {head[:8]}"
+
+$ grep -rn "def evaluate" code_shipper/approvals/evaluate.py
+83:    def evaluated(self) -> bool:
+153:def evaluate(policy: Policy | None, facts: Facts) -> Verdict:
+
+$ grep -rn "approvals-blocked" ROADMAP.md
+28:- **The review status** (`code-shipper/review`): `approvals-blocked` concludes `success` — the *review* is
