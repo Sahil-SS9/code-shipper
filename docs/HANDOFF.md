@@ -1,8 +1,12 @@
 # HANDOFF — building Code-Shipper
 
+CURRENT WORK: Wave 2 (M8–M18) in `docs/build-plan.md`, starting at M8. The rules below still bind;
+the Wave 2 section adds its own (Step 0 premise check, `scripts/local-ci.sh` as the gate, invariant
+tests on every head). The v1 wave (Phases 0–7) is complete; the Phase 0 notes below are history.
+
 BUILD APPROVED 24/11/2026. The owner approved the CLI/TUI/Desktop wireframes (`docs/ux/`), and
-this file is the pinned handoff. Start with Phase 0; its first task and checkpoints are in
-`~/handoffs/code-shipper/container-hermes-proof.md`. REVISION-2 is consolidated into the
+this file is the pinned handoff. The v1 wave started with Phase 0, whose first task and checkpoints are
+in `~/handoffs/code-shipper/container-hermes-proof.md`. REVISION-2 is consolidated into the
 canonical docs, so read them rather than the addendum; `REVISION-2.md` stays as the audit trail.
 
 You are a coding agent building Code-Shipper from this spec pack. Read this file first, then in
@@ -19,7 +23,8 @@ repository approval policy, with Hermes Agent as the first deep integration. Hum
 
 1. Do ONE build-plan phase per session, then stop and write `docs/reports/M<n>-REPORT.md`.
    Wait for a GO before the next phase.
-2. Start with Phase 0. Phase 1 does not start until the M0 report is reviewed.
+2. Phases run in the order the build plan gives. The next phase does not start until the previous
+   report is reviewed and a GO is given.
 3. No remote push, no `gh repo create`, no catalog PR, no publishing anywhere. Commit locally.
 4. Licence is MIT (decisions D9); the `LICENSE` file is in place. Set `license = "MIT"` in
    `pyproject.toml` when you create it. Copied third-party code needs attribution (rule 10).
@@ -39,8 +44,8 @@ repository approval policy, with Hermes Agent as the first deep integration. Hum
 11. Work directly in this repo: no kanban cards. Small-to-medium commits, one logical change
     each, tests in the same commit as the code. Run tests before every commit and quote the
     real output in your report; red tests mean the commit does not count. Within a phase, stop
-    at each named checkpoint for Kensei to review; the first task's checkpoints are in
-    `~/handoffs/code-shipper/container-hermes-proof.md`.
+    at each named checkpoint for Kensei to review. In Wave 2 each phase is one checkpoint: stop after
+    its report.
 
 ## Machine state (verified 24/11/2026 on the build machine, user `kensei`)
 

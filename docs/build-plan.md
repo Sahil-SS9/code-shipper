@@ -1,8 +1,7 @@
 # Code-Shipper — Build Plan
 
-Status: owner approved the CLI, TUI and Desktop wireframes on 24/11/2026 (R3, `docs/ux/`), and
-`docs/HANDOFF.md` is the pinned build handoff (R4). Phase 0 is authorised; each later phase still
-needs a GO after its report.
+Status: the v1 wave (Phases 0–7) is complete (see `docs/reports/`). Current work is **Wave 2, M8–M18**
+(section near the end). M8 is next; each phase needs a GO after its report.
 
 Rules for every phase:
 - Do ONE phase, then stop and write `docs/reports/M<n>-REPORT.md` (template at the end).
@@ -180,12 +179,239 @@ draft catalog YAML (not submitted).
 Gate: PRD §5 metrics met or the shortfall stated; secret scan of the whole history clean;
 owner decides repo creation, first push and catalog submission (D6). Licence is MIT (D9).
 
+## Wave 2 — M8 to M18 (reviewed 01/12/2026)
+
+Phases M0–M7 above were the v1 wave. Wave 2 continues the numbering. It was written from the Claude
+Security gap analysis (30/11/2026) and corrected by KENSEI's review against commit `09eb734`: review
+record `~/handoffs/code-shipper/REVIEW-RESULT-WAVE-2-2026-12-01.md`, probe
+`~/handoffs/code-shipper/evidence-wave2-review/probe.py`.
+
+Order: M8 → M9 → M10 → M11 → M12 → M13 → M14 → M15 → M16. M17 items run when the owner approves
+each; M18 is a sketch only. One phase per session, then the report, then stop for a GO.
+
+### Wave 2 rules (in addition to `docs/HANDOFF.md`, which stays binding)
+
+- **Step 0, before any code.** Record `git rev-parse HEAD`. Find every file/function this phase names
+  by searching for the symbol (quote the grep), not by line number. Re-run the phase's RED case and
+  confirm it is still red at HEAD. If the premise no longer holds, report BLOCKED with the evidence
+  and stop. Never build around a false premise.
+- **RED first** for every behaviour change: quote the failing run, then the passing run.
+- **The gate is `scripts/local-ci.sh`** (Python 3.11, 3.12, 3.13), green before every commit, output
+  quoted unpiped. Results from Python 3.14 do not count. A red test means the commit does not count.
+- **Invariants on every phase head**, quoted in the report: `tests/test_never_merges.py` and
+  `tests/test_check_role.py`, unmodified. Editing either needs a reason KENSEI accepts.
+- **Offline proof.** Every phase is provable with test doubles, recording transports and fixtures. A
+  sandbox run is optional, only on an owner-provided disposable repo, tokens as file paths only.
+- **Clean-room** (M13–M15 especially): OASIS SARIF 2.1.0, GitHub API docs and our own fixtures only.
+  No material from Anthropic's Claude Security plugin (prompts, agents, skills, workflows, code, docs).
+- **Trust boundaries unchanged.** PR text, SARIF, repo rules files and scanner output are untrusted.
+  The broker allowlist, exact-head checks and never-merge stay as they are, except the single
+  reporter op in M11 (decision D-W2).
+- Evidence under `docs/reports/evidence/M<n>/`; report at `docs/reports/M<n>-REPORT.md`.
+
+### Owner decisions (recommended defaults; confirmed in the GO for the phase that uses them)
+
+The builder must not start M9, M11 or M12 unless the GO message for that phase states the decision.
+
+- **D-W1 (M11):** publish the review result as a **commit status** on the existing personal token.
+  Alternative: a GitHub App so check runs work. Reason: GitHub only lets Apps create check runs
+  (decisions.md K5 already records this), and Code-Shipper runs on personal tokens.
+- **D-W2 (M11):** allow the `reporter` role one new broker op that writes a commit status with a
+  fixed context. Recommended yes; it is the only allowlist change in the wave.
+- **D-W3 (M9):** agent approval: make the refusal visible and the README truthful. Alternative: build
+  the real APPROVE path, which needs its own spec and only makes sense once containment is VERIFIED.
+- **D-W4 (M11, M12):** an unfinished review publishes status `error` (recommended) or `pending`.
+  Never `success`.
+
+### M8 — Make the tests honest, then fix the live false-success defects
+
+Goal: the product must never report "clear", or close a finding, on evidence it did not see. These
+are defects in v1.0 today. The test tooling comes first so every later result can be trusted.
+
+Work (one commit each, RED first):
+1. **`scripts/run_tests.sh` hides failures.** It pipes the suite through `tail`, so the script's exit
+   code is `tail`'s: measured at `09eb734`, one failing test and exit 0. Fix so the suite's own exit
+   code is returned, and refuse (non-zero, with a message) when `python3` is outside 3.11–3.13.
+2. **`test_no_credential_store_or_docker_socket_mount` fails on a checkout under any `.hermes` path.**
+   It asserts the substring `.hermes` is absent from the whole docker command, so a source path such as
+   `~/.hermes/cache/scratch/...` trips it (measured: 1 failure there, 23/23 pass from `~/repos`). Narrow
+   it to the real credential locations, as `contain/spec.py` and `local-ci.sh` already were.
+3. **A cut-off diff clears open findings.** RED: an important finding open in file B; a later complete
+   pass whose diff puts B beyond the `MAX_DIFF_CHARS` cut (the lens sees the truncation notice, never B)
+   clears it (open 1 → 0). Fix: `covered_paths` given to `state.advance` are only the files that
+   actually reached the lens input; a truncated pass is incomplete for the files it did not show.
+4. **A silent verifier counts as finished.** RED: verifier answers `{"verdicts": []}` → complete=True,
+   no errors. Fix: a finding with no verdict is recorded as unresolved and the run is incomplete
+   (exit 3). It is still never posted on trust; `unsure` and `refuted` keep their behaviour.
+5. **Observe mode writes a check when unfinished.** RED: `conclusion_for("observe", complete=False)`
+   returns `action_required`. Fix: decide "no check" before completeness.
+6. **README/docstring truths (docs only).** The README calls `watch` the posting path for reviews; it is
+   `poll` (`watch` fixes, and posts only needs-you comments). `cmd_review`'s docstring says `--dry-run`
+   needs no token; the code requires one. Make the text match the code. No behaviour change.
+
+Gate: six REDs quoted, then green; every existing test whose expected exit code changed is named with
+the reason; the review probe rerun on HEAD shows the silent-verifier run incomplete and the open
+finding still open after a truncated pass.
+
+### M9 — Agent approval: make the refusal visible and honest (D-W3)
+
+Found at `09eb734`: the typed confirmation is already checked inside `refuses_agent_approval`
+(`approvals/evaluate.py`), but nothing in production calls `refuses_agent_approval`, and nothing sends
+an APPROVE. The README advertises the flag and also says nothing ever approves.
+
+Work (D-W3 default):
+1. RED: a policy with `allow_agent_approval: true` produces no visible outcome on any surface. Fix: the
+   approvals evaluation comment and `doctor` call `refuses_agent_approval` and state the refusal and why
+   (identities not separated, confirmation missing or stale, containment not verified).
+2. README: one consistent statement: the flag can be set and confirmed with
+   `config confirm-agent-approval`, and is currently always refused because containment is not
+   verified. Nothing approves in this release.
+3. No APPROVE path and no approver-role caller in this phase.
+
+If the owner picks the alternative, stop: building APPROVE needs its own spec and is not one session.
+
+Gate: each refusal reason shown through the real evaluation path; README lines quoted.
+
+### M10 — Revision-bound review decision
+
+Goal: one per-revision decision record that a published status can trust. No GitHub write.
+
+Work:
+1. **Decision record** per run: repo, PR, base/head, requested vs achieved level, files that reached
+   the lens vs skipped/truncated (from M8), per-finding outcome including unresolved (from M8), open
+   findings with pre-existing kept apart from change-introduced, completion, and whether budget or
+   time ran out. Atomic write in the state directory.
+2. **Gate function** (pure): complete with no confirmed important finding → clear; confirmed
+   important → findings; incomplete, unresolved or truncated → incomplete; observe → nothing
+   published. It must use the states already in `review/check.py` `STATE_CONCLUSIONS`, or add new ones
+   there explicitly with tests (RED: `conclusion_for("blocked", ...)` raises `unknown_state`).
+3. **Cache must respect depth.** RED: a quick review on head H confirms one important finding; a
+   `deep` request on H is answered from cache, 0 model calls, reported level "quick". Fix: a cache hit
+   counts only when level, scope and policy revision match; the entry records them. The CLI exit codes
+   in the README stay true; the decision is a separate record.
+
+Gate: REDs first; cache hit at equal vs different level; truncated or unresolved can never produce
+clear; decision round-trips through the state directory; probe rerun shows the deep request is not
+satisfied by the quick entry.
+
+### M11 — Publish the review decision as a commit status (D-W1, D-W2, D-W4)
+
+Found at `09eb734`: `write_check` POSTs to `/check-runs`, which GitHub allows only for GitHub Apps,
+and two calls create two check runs instead of updating one. If the owner chose a GitHub App, stop
+and re-spec this phase.
+
+Work:
+1. Broker: one new `reporter` op writing `/repos/{repo}/statuses/{sha}` with the context fixed as a
+   constant `code-shipper/review`. Tests: reporter allowed; reviewer, fixer, approver and user refused
+   with zero outbound requests; `FORBIDDEN_OPS` unchanged; a SHA that is not the current head refused.
+2. Mapping from the M10 decision: findings → `failure`; clear (including approvals still needed) →
+   `success`, with a description that never claims approval and names outstanding approvals (reuse
+   `title_for` wording); unfinished → D-W4; observe → nothing written. Description ≤ 140 characters.
+3. Retries are safe: a new status with the same context replaces the old one. Ledger entry per write;
+   read the latest status back before reporting success.
+4. One production call site in the `poll` posting path, per reviewed head, opt-in per repository,
+   off by default. A CLI command prints the exact payload and posts only with an explicit flag. No
+   branch-protection or ruleset changes.
+5. README: the status is published from wherever `poll` runs; if polling stops, a required status stays
+   stale or missing, which blocks merging (fails closed).
+6. Leave `write_check` and its tests in place, unused, for a future GitHub App path.
+
+Gate: role refusals; observe and default-off write nothing; unfinished never maps to success; payload
+equals the M10 decision; two writes on one head leave one effective status.
+
+### M12 — Approval rules as their own status (ROADMAP v1.1)
+
+Work:
+1. Context `code-shipper/approvals` (decisions.md K5): rules met → `success`; not met → `failure`
+   or `pending` (owner picks at the GO; never `success`); unfinished → D-W4; observe → nothing.
+   Off by default.
+2. RED: a test that a required `code-shipper/approvals` status can never be green while approvals are
+   outstanding. (`approvals-blocked → success` is correct only for the review status.)
+3. Identity: confirm at the GO that the M11 reporter op may write this second fixed context, rather
+   than activating the approver role.
+4. ROADMAP.md: lines on "success only when the rules are met" and "approvals-blocked concludes
+   success" currently contradict; make the second explicitly about the review status.
+
+Gate: ROADMAP wording exercised as tests; approvals status never green with approvals outstanding;
+default-off proven.
+
+### M13 — SARIF ingest
+
+Work:
+1. Parser/validator for the SARIF 2.1.0 subset GitHub documents; missing `version` refused; each
+   tool's run kept separate. Limits for untrusted input: max file size, result count and JSON depth,
+   each refused with a named error.
+2. Provenance per result: tool name/version, `ruleId`, original location, native `partialFingerprints`,
+   message text treated as untrusted. No links followed, nothing fetched or executed.
+3. Duplicates grouped by `partialFingerprints` first, `ruleId` + normalised location only when absent;
+   originals kept.
+4. Suppressed results dropped and counted, never silently erased.
+5. The scanner's severity label kept as-is.
+6. A scanner result at the same place as a review finding is **linked, never merged** (different
+   fingerprint schemes).
+
+Gate: a fixture (two rules at one location, one suppressed, one with little description) ingested twice
+with no new duplicates; a link keeps both provenances; size/depth limits refuse.
+
+### M14 — SARIF triage queue
+
+Sort each result into validated (with reason), rejected (with a reason grounded in the pinned tree) or
+needs a human. Missing source, stale revision or harness failure is needs-a-human, never rejected.
+Archive the input untouched; produce a readable report plus an annotated companion file. Not in scope
+and owner-gated: changing GitHub alert states, code-scanning uploads, CI wiring.
+
+Gate: duplicate, confirmed, irrelevant and under-described cases all accounted for; input
+byte-identical after the run.
+
+### M15 — Suggested fixes a person can accept
+
+A confirmed finding gets a proposed edit verified on that exact tree, one finding at a time, with
+independent check evidence. A native GitHub suggestion only when the edit fits the changed lines;
+multi-file or protected-path edits become a private patch; weak evidence means no suggestion plus the
+reason. Never auto-push.
+- Capability gate: the direct-API adapter is review-only (`harness/adapters.py`). On a harness that
+  cannot fix, or where containment is not VERIFIED, the result is no suggestion plus the reason.
+- Suggestions post through the existing reviewer role (`review_comment`); no new broker op. They never
+  change the M11 status.
+
+Gate: one suggestion, one private patch, one refusal for weak evidence, and the two capability /
+containment refusals, all tested.
+
+### M16 — Live progress
+
+Events (started, scope accepted, working, awaiting decision, confirmed count, stalled, finished) keyed
+by the M10 run identity, shown in the existing terminal board and desktop page. M16 defines and emits
+them. No invented percentages, no raw prompts streamed, no new surface.
+RED: two mid-run renders of a staged review are identical today.
+
+Gate: events render on both surfaces; a stalled run shows stalled; nothing streams prompt text.
+
+### M17 — Measurement debt (owner approves each item)
+
+1. Broker concurrency under simulated load: offline, free, may run any time between phases.
+2. False-confirm rate on a larger clean set: seeded sandbox PRs, cost ceiling agreed first.
+3. One real hosted-provider auth run through the broker: key and cost ceiling agreed first.
+4. macOS/Windows containment: blocked; needs hardware this machine does not have.
+
+Report numbers with their small-sample bound in plain words. No green suite claimed from a partial run.
+
+### M18 — Exposure check (sketch only, do not build)
+
+Did this PR newly enable a route, permission or feature that was off, and was that intended? Becomes a
+phase only if the owner asks. Not whole-repo scanning, not hosted monitoring.
+
+### Not scheduled (no write paths; any time after M16)
+
+PR reading guide; `/ship` remembering watched PRs; findings in Tern's PR panel. Separate specs.
+
 ## Report template (`docs/reports/M<n>-REPORT.md`)
 
 ```
 # M<n> report
 Verdict: READY FOR REVIEW | BLOCKED
 Commit: <full sha>
+Step 0 (Wave 2): HEAD at start <sha>; symbols found (grep quoted); RED still red at start: yes/no
+Invariants (Wave 2): test_never_merges + test_check_role unmodified on HEAD: <quoted result>
 Gate items:
 - <item>: VERIFIED | PARTIAL | NOT DONE — evidence: <path>
 Deviations from spec (with reason):
