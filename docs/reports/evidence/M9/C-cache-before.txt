@@ -1,0 +1,56 @@
+FFFEFE.
+======================================================================
+ERROR: test_an_entry_written_without_its_parameters_cannot_answer_a_depth_question (tests.test_cache_depth.CacheDepthTests.test_an_entry_written_without_its_parameters_cannot_answer_a_depth_question)
+Old entries, and anything that writes a bare review, carry no level: a miss is the safe answer.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_cache_depth.py", line 113, in test_an_entry_written_without_its_parameters_cannot_answer_a_depth_question
+    self.assertIsNone(self.cache.match("o/r", "c" * 40, level="quick", scope="full",
+                      ^^^^^^^^^^^^^^^^
+AttributeError: 'ReviewCache' object has no attribute 'match'
+
+======================================================================
+ERROR: test_policy_revision_is_stable_and_sensitive (tests.test_cache_depth.CacheDepthTests.test_policy_revision_is_stable_and_sensitive)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_cache_depth.py", line 100, in test_policy_revision_is_stable_and_sensitive
+    from code_shipper.review.cache import policy_revision
+ImportError: cannot import name 'policy_revision' from 'code_shipper.review.cache' (~/repos/code-shipper-wave-2/code_shipper/review/cache.py)
+
+======================================================================
+FAIL: test_a_changed_profile_is_not_served_from_cache (tests.test_cache_depth.CacheDepthTests.test_a_changed_profile_is_not_served_from_cache)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_cache_depth.py", line 88, in test_a_changed_profile_is_not_served_from_cache
+    self.assertFalse(self.review(level="quick", profile="assertive").cached)
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_a_changed_repository_rules_policy_is_not_served_from_cache (tests.test_cache_depth.CacheDepthTests.test_a_changed_repository_rules_policy_is_not_served_from_cache)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_cache_depth.py", line 83, in test_a_changed_repository_rules_policy_is_not_served_from_cache
+    self.assertFalse(second.cached,
+AssertionError: True is not false : the lenses were asked a different question and the answer was reused
+
+======================================================================
+FAIL: test_a_deep_request_is_not_served_from_a_quick_entry (tests.test_cache_depth.CacheDepthTests.test_a_deep_request_is_not_served_from_a_quick_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_cache_depth.py", line 67, in test_a_deep_request_is_not_served_from_a_quick_entry
+    self.assertFalse(second.cached,
+AssertionError: True is not false : the deep request was answered from the quick entry
+
+======================================================================
+FAIL: test_an_incremental_pass_is_not_served_from_a_full_entry (tests.test_cache_depth.CacheDepthTests.test_an_incremental_pass_is_not_served_from_a_full_entry)
+A full review of H and an incremental review of H read different code.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_cache_depth.py", line 97, in test_an_incremental_pass_is_not_served_from_a_full_entry
+    self.assertFalse(second.cached, "an incremental pass reused a full-review entry")
+AssertionError: True is not false : an incremental pass reused a full-review entry
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.048s
+
+FAILED (failures=4, errors=2)
