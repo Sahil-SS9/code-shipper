@@ -44,6 +44,14 @@ class ReviewOutcome:
     # Findings the verifier said nothing about. They are never posted, and their presence means the run
     # did not finish: silence used to read as a clean pass (measured at 4dfdd4a).
     unresolved_findings: list[Finding] = field(default_factory=list)
+    # Findings that got a verdict and it was not "confirmed" (refuted, or unsure). The count alone was
+    # enough to report; M9's decision record has to say what happened to *each* finding, so the rows are
+    # kept. They are never posted and never enter state.
+    dropped_findings: list[Finding] = field(default_factory=list)
+    # Every confirmed finding, including the ones the posting plan leaves out — pre-existing notes and
+    # anything past the inline cap. `plan.to_post` is what the comment shows; this is what the review
+    # believed, which is what state and the decision record need.
+    confirmed_findings: list[Finding] = field(default_factory=list)
     plan: PostingPlan | None = None
     complete: bool = True
     errors: list[str] = field(default_factory=list)
@@ -482,12 +490,18 @@ def review(
         if unresolved:
             outcome.unresolved_findings = unresolved
             outcome.complete = False
+        # A verdict that is not "confirmed" is a decision, and the decision record has to show it per
+        # finding rather than as a count. Everything verified as neither confirmed nor unresolved lands
+        # here: refuted and unsure.
+        decided_against = {f.id for f in confirmed} | {f.id for f in unresolved}
+        outcome.dropped_findings = [f for f in found if f.id not in decided_against]
         # Merge the same root cause reported at two lines into one posting, naming the other line in
         # "Also noted". Without this a review of one function with one bug reported at :2 and :4 counts
         # three important findings when there are two, and a maintainer reading "3" hunts for a third
         # bug that does not exist.
         confirmed = apply_root_cause_merge(confirmed)
         outcome.confirmed = len(confirmed)
+        outcome.confirmed_findings = list(confirmed)
         outcome.dropped_unverified = len(found) - len(confirmed)
         outcome.plan = plan(confirmed)
     else:

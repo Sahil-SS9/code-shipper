@@ -102,7 +102,11 @@ class ReviewStore:
     """Persistence for review state. One file per (repo, pr), under the state dir."""
 
     def __init__(self, root: str | os.PathLike[str]) -> None:
-        self.root = Path(root) / "review-state"
+        # `base` is the state directory itself; `root` is this store's own subdirectory. The decision
+        # record (M9) lives beside this store, not inside it, and needs the same base — passing `root`
+        # would nest it under review-state/ and make two stores disagree about where state lives.
+        self.base = Path(root)
+        self.root = self.base / "review-state"
 
     def _path(self, repo: str, pr: int) -> Path:
         safe = repo.replace("/", "__")

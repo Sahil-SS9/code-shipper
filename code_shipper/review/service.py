@@ -20,6 +20,7 @@ from typing import Any, Callable
 
 from ..hosts.base import Diff
 from .cache import ReviewCache, policy_revision
+from .decision import DecisionStore, build
 from .engine import ReviewOutcome, review as run_review
 from .filters import PathFilter, summarise_skipped
 from .incremental import Scoped, restrict
@@ -39,7 +40,11 @@ class ReviewRequest:
     repo: str
     pr: int
     head_sha: str
-    diff: Diff
+    # The base the change is measured against, as the host reported it. Defaulted because a local review
+    # of a working tree has no base SHA; the decision record carries it verbatim, empty or not, rather than
+    # inventing one.
+    base_sha: str = ""
+    diff: Diff = field(default_factory=Diff)
     since_diff: Diff | None = None
     # D5: what the host says about the relationship between last_reviewed_head and this head. Either
     # the compare payload ({"status", "files"}) or just the status string. Absent means "unknown", and
@@ -146,6 +151,22 @@ def _coverage(diff: Diff, ignored: list[str], findings: list[Any], *,
         "clean": [f for f in files if f not in with_findings],
         "truncated": list(truncated),
     }
+
+
+def _write_decision(result: ReviewResult, request: ReviewRequest,
+                    store: ReviewStore | None) -> None:
+    """M9: one record per revision, written by the run that made it.
+
+    A caller with no store has nowhere to write one, and a review must never fail because a record could
+    not be written — the same rule the state store follows. The failure is named in the outcome rather
+    than swallowed, so a run that lost its record says so.
+    """
+    if store is None:
+        return
+    try:
+        DecisionStore(store.base).save(build(result, request))
+    except OSError as exc:  # noqa: BLE001 - a lost record is not a failed review
+        result.outcome.errors.append(f"decision record not written: {exc}")
 
 
 def run(
@@ -271,10 +292,14 @@ def run(
                 complete=hit.get("complete", True),
                 errors=list(hit.get("errors") or []),
             )
-            return ReviewResult(
+            result = ReviewResult(
                 outcome=outcome, state=state, cached=True, profile=profile,
                 union_important=tuple(sorted(state.important_fingerprints())),
             )
+            # A cached answer is still this revision's decision, and a publisher reads the record, not the
+            # cache. It says `cached: true` rather than pretending to be a fresh run.
+            _write_decision(result, request, store)
+            return result
 
     outcome = run_review(
         diff=diff,
@@ -306,7 +331,9 @@ def run(
         state,
         head_sha=request.head_sha,
         complete=outcome.complete,
-        findings=outcome.findings,
+        # Every confirmed finding, not only the posted ones: a pre-existing note the comment leaves out is
+        # still an open finding about this PR, and the decision record reports it as such.
+        findings=outcome.confirmed_findings,
         # Only the paths the lens prompt actually carried. Handing over every path in the diff is how a
         # finding in a file past the MAX_DIFF_CHARS cut was cleared by a pass that never saw it
         # (measured at 4dfdd4a); a cut-off pass has not looked at the files beyond the cut, so it has no
@@ -328,7 +355,9 @@ def run(
         risk_payload = risk_score(
             changed_files=[patch.path for patch in request.diff.files],
             lines_changed=request.lines_changed,
-            findings=outcome.findings,
+            # Every confirmed finding, not only the posted ones: a pre-existing note the comment leaves out is
+        # still an open finding about this PR, and the decision record reports it as such.
+        findings=outcome.confirmed_findings,
             touches_tests=request.touches_tests,
         ).as_dict()
 
@@ -344,7 +373,7 @@ def run(
             touches_tests=request.touches_tests,
         ).as_dict()
 
-    return ReviewResult(
+    result = ReviewResult(
         outcome=outcome,
         state=state,
         incremental=incremental,
@@ -360,3 +389,6 @@ def run(
         risk=risk_payload,
         effort=effort_payload,
     )
+
+    _write_decision(result, request, store)
+    return result

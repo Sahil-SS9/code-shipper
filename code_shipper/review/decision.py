@@ -1,0 +1,218 @@
+"""The per-revision decision record (M9).
+
+A published status, and later an agent approval, need one durable answer to a narrow question: *on this
+revision, having read what, and at what depth, did the review conclude what?* Re-deriving that from a
+comment body or from a cache entry is how the two disagree — and the disagreement is invisible, because
+both look authoritative.
+
+So every run that has a store writes one record, atomically, keyed on (repo, pr). It carries the revision,
+the question (requested vs achieved level), what was actually read (covered / skipped / truncated), what
+happened to every finding (confirmed, dropped, unresolved), the open findings with pre-existing kept apart
+from change-introduced, whether the run finished, and whether it ran out of time.
+
+Two honest limits, both stated rather than papered over:
+
+- A dropped finding is recorded with its severity and title, not its full body. The body is untrusted model
+  output that was judged not worth acting on; keeping it would make the record a copy of the transcript.
+- `timed_out` is read from our own error strings (the adapters' timeout wording). A harness that fails
+  without saying it timed out is recorded as an error, not as a timeout — and the errors are carried
+  verbatim, so nothing is lost by the guess.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ..atomic import write_json_atomic
+
+# The three outcomes a finding can have. `dropped` means a verdict was given and it was not "confirmed"
+# (refuted or unsure); `unresolved` means the verifier said nothing at all, which is also why such a run is
+# incomplete.
+CONFIRMED = "confirmed"
+DROPPED = "dropped"
+UNRESOLVED = "unresolved"
+
+# Our own adapters' wording when a child process hit its budget. Kept as data so the guess is auditable.
+TIME_RAN_OUT = ("timed out", "timeout", "budget exhausted", "out of time")
+
+
+def _row(finding: Any, outcome: str, *, posted: bool = False) -> dict[str, Any]:
+    return {
+        "path": str(getattr(finding, "path", "")),
+        "line": int(getattr(finding, "line", 0) or 0),
+        "severity": str(getattr(finding, "severity", "")),
+        "title": str(getattr(finding, "title", "")),
+        "outcome": outcome,
+        # False for a confirmed finding the comment leaves out — a pre-existing note, or one past the
+        # inline cap. `confirmed` and `posted` are different facts and the record keeps both.
+        "posted": bool(posted),
+    }
+
+
+@dataclass(frozen=True)
+class Decision:
+    """One review's decision, as a value. Immutable so a reader cannot edit the record it just loaded."""
+
+    repo: str
+    pr: int
+    head_sha: str
+    base_sha: str = ""
+    requested_level: str = ""
+    achieved_level: str = ""
+    covered: tuple[str, ...] = ()
+    skipped: tuple[str, ...] = ()
+    truncated: tuple[str, ...] = ()
+    findings: tuple[dict[str, Any], ...] = ()
+    open_important: int = 0
+    open_pre_existing: int = 0
+    complete: bool = True
+    errors: tuple[str, ...] = ()
+    timed_out: bool = False
+    cached: bool = False
+    incremental: bool = False
+    created_at: float = 0.0
+
+    # -- the questions a publisher asks ------------------------------------
+
+    @property
+    def unresolved(self) -> int:
+        return sum(1 for row in self.findings if row["outcome"] == UNRESOLVED)
+
+    @property
+    def confirmed_important(self) -> int:
+        return sum(1 for row in self.findings
+                   if row["outcome"] == CONFIRMED and row["severity"] in ("important", "blocking"))
+
+    @property
+    def truncated_count(self) -> int:
+        return len(self.truncated)
+
+    @property
+    def unfinished_because(self) -> str:
+        """Why this decision is not a finished one, or "" when it is."""
+        if self.truncated:
+            return f"{len(self.truncated)} file(s) never reached a lens"
+        if self.unresolved:
+            return f"{self.unresolved} finding(s) got no verdict"
+        if self.timed_out:
+            return "the run ran out of time"
+        if not self.complete:
+            return "the run reported itself incomplete"
+        return ""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "repo": self.repo,
+            "pr": self.pr,
+            "base_sha": self.base_sha,
+            "head_sha": self.head_sha,
+            "requested_level": self.requested_level,
+            "achieved_level": self.achieved_level,
+            "covered": list(self.covered),
+            "skipped": list(self.skipped),
+            "truncated": list(self.truncated),
+            "findings": [dict(row) for row in self.findings],
+            "open_important": self.open_important,
+            "open_pre_existing": self.open_pre_existing,
+            "complete": self.complete,
+            "errors": list(self.errors),
+            "timed_out": self.timed_out,
+            "cached": self.cached,
+            "incremental": self.incremental,
+            "created_at": self.created_at,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Decision":
+        return cls(
+            repo=str(data.get("repo", "")),
+            pr=int(data.get("pr", 0) or 0),
+            head_sha=str(data.get("head_sha", "")),
+            base_sha=str(data.get("base_sha", "")),
+            requested_level=str(data.get("requested_level", "")),
+            achieved_level=str(data.get("achieved_level", "")),
+            covered=tuple(data.get("covered") or ()),
+            skipped=tuple(data.get("skipped") or ()),
+            truncated=tuple(data.get("truncated") or ()),
+            findings=tuple(dict(row) for row in (data.get("findings") or ())),
+            open_important=int(data.get("open_important", 0) or 0),
+            open_pre_existing=int(data.get("open_pre_existing", 0) or 0),
+            complete=bool(data.get("complete", False)),
+            errors=tuple(data.get("errors") or ()),
+            timed_out=bool(data.get("timed_out", False)),
+            cached=bool(data.get("cached", False)),
+            incremental=bool(data.get("incremental", False)),
+            created_at=float(data.get("created_at", 0) or 0),
+        )
+
+
+def build(result: Any, request: Any, *, now: float | None = None) -> Decision:
+    """One record from one run. Pure: no I/O, no clock unless asked."""
+    outcome = result.outcome
+    posted = list(outcome.plan.to_post) if outcome.plan is not None else []
+    confirmed = list(getattr(outcome, "confirmed_findings", []) or posted)
+    dropped = list(getattr(outcome, "dropped_findings", []) or [])
+    unresolved = list(outcome.unresolved_findings)
+
+    posted_ids = {getattr(f, "id", "") for f in posted}
+    findings = [_row(f, CONFIRMED, posted=getattr(f, "id", "") in posted_ids) for f in confirmed]
+    findings += [_row(f, DROPPED) for f in dropped]
+    findings += [_row(f, UNRESOLVED) for f in unresolved]
+
+    open_all = getattr(result.state, "open_all", {}) or {}
+    errors = list(outcome.errors)
+    lowered = " ".join(errors).lower()
+    return Decision(
+        repo=request.repo,
+        pr=int(request.pr),
+        head_sha=request.head_sha,
+        base_sha=str(getattr(request, "base_sha", "") or ""),
+        requested_level=request.level,
+        achieved_level=outcome.level,
+        covered=tuple(outcome.covered_paths),
+        skipped=tuple(result.ignored_files),
+        truncated=tuple(outcome.truncated_paths),
+        findings=tuple(findings),
+        open_important=len(getattr(result.state, "open_important", {}) or {}),
+        open_pre_existing=sum(
+            1 for row in open_all.values() if str(row.get("severity", "")) == "pre_existing"
+        ),
+        complete=bool(outcome.complete),
+        errors=tuple(errors),
+        timed_out=any(pattern in lowered for pattern in TIME_RAN_OUT),
+        cached=bool(result.cached),
+        incremental=bool(result.incremental),
+        created_at=time.time() if now is None else now,
+    )
+
+
+class DecisionStore:
+    """The current decision per (repo, pr), under the state directory.
+
+    Atomic on write: a torn decision is worse than an old one, because a publisher reads it to decide what
+    the world should be told about a revision.
+    """
+
+    def __init__(self, root: str | Path) -> None:
+        self.root = Path(root) / "review-decisions"
+
+    def _path(self, repo: str, pr: int) -> Path:
+        safe = repo.replace("/", "__")
+        return self.root / f"{safe}-{int(pr)}.json"
+
+    def save(self, decision: Decision) -> Path:
+        path = self._path(decision.repo, decision.pr)
+        write_json_atomic(path, decision.as_dict())
+        return path
+
+    def load(self, repo: str, pr: int) -> Decision | None:
+        import json
+
+        try:
+            payload = json.loads(self._path(repo, pr).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return Decision.from_dict(payload) if isinstance(payload, dict) else None
