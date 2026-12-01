@@ -21,7 +21,9 @@ from .memory import Store as LessonStore, apply_to_prompt, DEFAULT_MODE as MEMOR
 from .lenses import FINDINGS_SCHEMA, Lens, select
 from .rank import PostingPlan, plan
 from .fingerprint import apply_root_cause_merge
-from .verify import Finding, Verdict, apply_verdicts, batch, build_prompt, parse_verdicts
+from .verify import (
+    Finding, Verdict, apply_verdicts, batch, build_prompt, parse_verdicts, unverdicted,
+)
 
 MAX_DIFF_CHARS = 60_000
 MAX_LOG_CHARS = 8_000
@@ -39,6 +41,9 @@ class ReviewOutcome:
     raw_findings: int = 0
     confirmed: int = 0
     dropped_unverified: int = 0
+    # Findings the verifier said nothing about. They are never posted, and their presence means the run
+    # did not finish: silence used to read as a clean pass (measured at 4dfdd4a).
+    unresolved_findings: list[Finding] = field(default_factory=list)
     plan: PostingPlan | None = None
     complete: bool = True
     errors: list[str] = field(default_factory=list)
@@ -52,6 +57,10 @@ class ReviewOutcome:
     def findings(self) -> list[Finding]:
         return self.plan.to_post if self.plan else []
 
+    @property
+    def unresolved(self) -> int:
+        return len(self.unresolved_findings)
+
     def as_dict(self) -> dict:
         return {
             "level": self.level,
@@ -60,6 +69,7 @@ class ReviewOutcome:
             "raw_findings": self.raw_findings,
             "confirmed": self.confirmed,
             "dropped_unverified": self.dropped_unverified,
+            "unresolved": self.unresolved,
             "posted": len(self.findings),
             "omitted": self.plan.omitted if self.plan else 0,
             "complete": self.complete,
@@ -310,8 +320,13 @@ def verify_findings(
     budget: Budget,
     intent: str = "",
     contract: str = "",
-) -> tuple[list[Finding], list[str]]:
-    """Run the verification pass, one call per batch. Returns (confirmed, errors).
+) -> tuple[list[Finding], list[str], list[Finding]]:
+    """Run the verification pass, one call per batch.
+
+    Returns ``(confirmed, errors, unresolved)``. ``unresolved`` are the findings the verifier returned no
+    verdict for: they are dropped rather than posted, and their count is what tells the caller the run did
+    not finish. Without it, a verifier answering ``{"verdicts": []}`` was indistinguishable from a verifier
+    that had judged everything (measured at 4dfdd4a: 3 findings, 0 verdicts, complete=True).
 
     ``contract`` is what the changed code says it does. Without it the verifier cannot tell a violation
     from a preference, which is precisely how both false confirms survived the last measurement.
@@ -323,6 +338,7 @@ def verify_findings(
     """
     confirmed: list[Finding] = []
     errors: list[str] = []
+    unresolved: list[Finding] = []
     for group in batch(findings):
         task = AgentTask(
             kind="verify",
@@ -338,7 +354,8 @@ def verify_findings(
             continue  # unverified findings are dropped, never posted on trust
         verdicts: list[Verdict] = parse_verdicts(result.output)
         confirmed.extend(apply_verdicts(group, verdicts))
-    return confirmed, errors
+        unresolved.extend(unverdicted(group, verdicts))
+    return confirmed, errors, unresolved
 
 
 def review(
@@ -437,12 +454,18 @@ def review(
 
     # Every level verifies, Quick included (FR-R2).
     if found:
-        confirmed, errors = verify_findings(
+        confirmed, errors, unresolved = verify_findings(
             harness, found, diff, workdir=workdir, env=env, budget=budget, intent=intent,
             contract=contract,
         )
         outcome.errors.extend(errors)
         if errors:
+            outcome.complete = False
+        # A finding nobody judged is not a finished review. It is still never posted — `apply_verdicts`
+        # only lets a confirmed finding through — but the caller must not read "no findings" as "clean",
+        # so silence makes the run incomplete (exit 3), which is distinct from the review having errored.
+        if unresolved:
+            outcome.unresolved_findings = unresolved
             outcome.complete = False
         # Merge the same root cause reported at two lines into one posting, naming the other line in
         # "Also noted". Without this a review of one function with one bug reported at :2 and :4 counts
