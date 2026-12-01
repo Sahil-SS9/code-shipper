@@ -120,15 +120,15 @@ Two things that surprise people on a second run, both correct:
 - **The exit code describes this run, not the pull request.** `important open across the whole PR: 2` is the
   line that tells you the PR state.
 
-**3. Post for real.** Drop `--dry-run` and add a token that can comment on the repository:
+**3. Post for real.** Add a token that can comment on the repository, and let a push trigger the review:
 
 ```
-$ export GITHUB_TOKEN=...        # a fine-grained token with Issues: write on that repo
-$ python3 -m code_shipper.cli watch <pr> --repo owner/name
+$ export CODE_SHIPPER_GITHUB_TOKEN=...   # a fine-grained token with Issues: write on that repo
+$ python3 -m code_shipper.cli poll <pr> --repo owner/name --minutes 30
 ```
 
-`watch` is the posting path. `review` computes and stores; it does not comment on GitHub, and says so.
-Nothing ever approves and nothing ever merges — on any surface, including the API behind the plugin.
+`poll` posts each review as the head moves (its first round only sets the baseline); `review` never
+comments, and `watch` posts only its "needs you" comment. Nothing ever approves and nothing ever merges.
 
 **4. See the board.**
 
@@ -272,9 +272,10 @@ there is no separate Hermes Desktop panel — the desktop surface is the HTML pa
 the terminal board. That is a deliberate scope line, not an omission: a second UI inside the Hermes
 desktop would be a second place holding presentation logic.
 
-`code-shipper review` reviews and **stores** the result without commenting on GitHub; `watch` and `poll`
-are the posting path and post the same review. `code-shipper fix` without `--dry-run` prints the plan and
-directs you to `watch`, which owns the round, the budget and the stop signal rather than duplicating them.
+`code-shipper review` reviews and **stores** the result without commenting on GitHub; `poll` is the
+posting path and posts each review as the head moves. `code-shipper fix` without `--dry-run` prints the plan
+and directs you to `watch`, which owns the round, the budget and the stop signal rather than duplicating
+them.
 
 Roadmap: [`ROADMAP.md`](ROADMAP.md) — what ships, and why merging, approving and a Desktop panel are
 deliberate non-goals rather than gaps.

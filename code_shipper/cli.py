@@ -373,7 +373,12 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_review(args: argparse.Namespace) -> int:
-    """Run a review. With --dry-run nothing is posted and no token is required."""
+    """Run a review. With --dry-run nothing is posted, but a token is still required.
+
+    The read access is what a review needs — it fetches the pull request and its diff — so `--dry-run`
+    changes only whether the result is posted, never whether a credential is needed. Documented wrongly
+    until M8; a reader who followed the old docstring got "no GitHub token found" and exit 2.
+    """
     import os
 
     if getattr(args, "local", False):
