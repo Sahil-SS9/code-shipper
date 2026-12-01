@@ -81,6 +81,10 @@ class ApprovalCheck:
         return max(0, self.required - self.present)
 
     def description(self) -> str:
+        if not self.head_sha:
+            # The state is `error`; the sentence has to agree with it. "Approvals met · 1 of 1" on an error
+            # status is the kind of contradiction people read the words and ignore the colour on.
+            return "Approvals not evaluated · not a pass (the check names no head)"
         if not self.evaluated:
             return "Approvals not evaluated · not a pass (no evaluation for this head)"
         if self.errors:
@@ -108,6 +112,12 @@ def state_for(check: ApprovalCheck) -> str | None:
     # No policy at all is not a verdict. It is the absence of one, and the honest output is no status.
     if check.policy_absent:
         return None
+    # A check that names no head cannot describe any tree, so it cannot pass one. M11 built a payload from such a
+    # check and `_publish_approvals` skipped the write, which was right by accident: the rule now lives here, and
+    # `_publish_approvals` says which of the two happened. An empty-head check can be constructed by an older
+    # record, a partial evaluation, or a caller that forgot to pass one — none of those are a green light.
+    if not check.head_sha:
+        return "error"
     if not check.finished:
         return "error"
     if check.blocked:

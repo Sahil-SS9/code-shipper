@@ -1216,7 +1216,10 @@ def _publish_approvals(*, token: str, repo: str, pr: int, head: str, approvals: 
     from .broker.roles import Broker, BrokerError, BrokerRefused
     from .review.approvals_status import APPROVALS_CONTEXT, approvals_status_for
 
-    if getattr(approvals, "head_sha", "") and approvals.head_sha != head:
+    if not getattr(approvals, "head_sha", ""):
+        # Never written: a status has to be about a commit, and this answer is about none.
+        return "approvals status: nothing written (the evaluation names no head)"
+    if approvals.head_sha != head:
         return (f"approvals status: nothing written (evaluated {approvals.head_sha[:8]}, "
                 f"head is {head[:8]})")
     payload = approvals_status_for(approvals)
