@@ -193,6 +193,33 @@ class Receipt:
         }
 
 
+# The permission a personal token needs for `/repos/{repo}/statuses/{sha}`. Named here, once, because the
+# message has one job: tell the person holding the token what to change.
+STATUS_WRITE_PERMISSION = "Commit statuses: write"
+
+
+def _status_write_error(exc: BrokerError, *, repo: str, head_sha: str) -> BrokerError:
+    """Turn a 403 on a commit-status write into something a person can act on.
+
+    A 403 here has one likely cause — the token lacks the permission the write needs — and the raw GitHub body
+    ("Resource not accessible by personal access token") does not name the permission or the fix. Measured in
+    a live sandbox run: the tool failed safely with exit 2 and left the user with nothing to do next.
+
+    Only 403 is rewritten. Every other failure keeps its own message, because a 500 is not a permission
+    problem and telling someone to change their token would send them the wrong way.
+    """
+    if getattr(exc, "status", None) != 403:
+        return exc
+    detail = str(exc).split(":", 1)[-1].strip() if ":" in str(exc) else str(exc)
+    return BrokerError(
+        f"HTTP 403 writing the commit status for {head_sha[:8]} in {repo}: the GitHub token needs the "
+        f'"{STATUS_WRITE_PERMISSION}" permission on this repository. Grant it to the token and re-run; '
+        f"retrying with the same token will fail the same way. GitHub said: {detail}",
+        status=403,
+        uncertain=False,
+    )
+
+
 @dataclass
 class Broker:
     """Owns the write credential, enforces the role allowlist, and records every attempt."""
@@ -522,14 +549,17 @@ class Broker:
             "description": description[:140],
         }
         self._authorise(role, "write_commit_status", repo=self.repo, pr=pr)
-        return self._send(
-            role=role,
-            op="write_commit_status",
-            pr=pr,
-            expected_head=head_sha,
-            path=f"/repos/{self.repo}/statuses/{head_sha}",
-            payload=payload,
-        )
+        try:
+            return self._send(
+                role=role,
+                op="write_commit_status",
+                pr=pr,
+                expected_head=head_sha,
+                path=f"/repos/{self.repo}/statuses/{head_sha}",
+                payload=payload,
+            )
+        except BrokerError as exc:
+            raise _status_write_error(exc, repo=self.repo, head_sha=head_sha) from None
 
     def _inline(self, entry: dict[str, Any]) -> dict[str, Any]:
         path = entry.get("path")
