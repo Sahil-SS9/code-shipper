@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from ..hosts.base import Diff
-from .cache import ReviewCache
+from .cache import ReviewCache, policy_revision
 from .engine import ReviewOutcome, review as run_review
 from .filters import PathFilter, summarise_skipped
 from .incremental import Scoped, restrict
@@ -192,29 +192,16 @@ def run(
             profile=profile,
         )
 
-    # Cache on the head: the same head twice must not cost a second model call.
-    if cache is not None:
-        hit = cache.get(request.repo, request.head_sha)
-        if hit is not None:
-            outcome = ReviewOutcome(
-                level=hit.get("level", request.level),
-                lenses_run=list(hit.get("lenses_run") or []),
-                raw_findings=hit.get("raw_findings", 0),
-                confirmed=hit.get("confirmed", 0),
-                dropped_unverified=hit.get("dropped_unverified", 0),
-                complete=hit.get("complete", True),
-                errors=list(hit.get("errors") or []),
-            )
-            return ReviewResult(
-                outcome=outcome, state=state, cached=True, profile=profile,
-                union_important=tuple(sorted(state.important_fingerprints())),
-            )
-
     # Path filters: skip lockfiles and generated output, and name what was skipped.
     reviewed_paths, ignored = path_filter.partition([p.path for p in request.diff.files])
     kept = tuple(p for p in request.diff.files if p.path in set(reviewed_paths))
     diff = Diff(files=kept)
 
+    # The cache is asked *after* the scope is known, because a full review of a head and an incremental
+    # review of the same head read different code. Asking before it existed is what let a `deep` request be
+    # answered from a `quick` entry (measured at 4d1a53c) — the key was the head SHA, which says which tree
+    # this is and nothing about what was asked. Neither the path filter nor the ancestry check costs a model
+    # call, so moving the lookup below them costs nothing.
     # Incremental scope: only the files touched since the last completed review.
     #
     # D5 guard first. Incremental review assumes the new head descends from the last reviewed one; a
@@ -262,6 +249,33 @@ def run(
                 diff = scope.diff
                 incremental = True
 
+    # What was asked, and of what: the level, the scope that was resolved above, and a digest of every
+    # prompt-affecting input. A hit needs all three to match, so a deeper request is reviewed rather than
+    # answered from a shallower entry.
+    scope_key = f"incremental:{state.last_reviewed_head}" if incremental else "full"
+    policy = policy_revision(
+        profile=profile, intent=request.intent, repo_rules=request.repo_rules,
+        claims=request.claims, memory_mode=request.memory_mode,
+        paths=tuple(p.path for p in diff.files),
+    )
+    if cache is not None:
+        hit = cache.match(request.repo, request.head_sha, level=request.level, scope=scope_key,
+                          policy_revision=policy)
+        if hit is not None:
+            outcome = ReviewOutcome(
+                level=hit.get("level", request.level),
+                lenses_run=list(hit.get("lenses_run") or []),
+                raw_findings=hit.get("raw_findings", 0),
+                confirmed=hit.get("confirmed", 0),
+                dropped_unverified=hit.get("dropped_unverified", 0),
+                complete=hit.get("complete", True),
+                errors=list(hit.get("errors") or []),
+            )
+            return ReviewResult(
+                outcome=outcome, state=state, cached=True, profile=profile,
+                union_important=tuple(sorted(state.important_fingerprints())),
+            )
+
     outcome = run_review(
         diff=diff,
         harness=harness,
@@ -285,7 +299,8 @@ def run(
         outcome.plan = outcome.plan.without_nits()
 
     if cache is not None and outcome.complete:
-        cache.put(request.repo, request.head_sha, outcome.as_dict())
+        cache.put(request.repo, request.head_sha, outcome.as_dict(),
+                  level=request.level, scope=scope_key, policy_revision=policy)
 
     state = advance(
         state,
