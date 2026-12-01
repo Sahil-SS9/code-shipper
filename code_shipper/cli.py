@@ -1086,6 +1086,7 @@ def cmd_review_status(args: argparse.Namespace) -> int:
     nothing is written and the command says why — a status computed for an older revision describes code
     nobody is merging, and branch protection would gate on it.
     """
+    from .review.approvals_status import approvals_status_for
     from .review.decision import DecisionStore
     from .review.status import StatusSettings, status_for
 
@@ -1103,10 +1104,40 @@ def cmd_review_status(args: argparse.Namespace) -> int:
         print(f"no decision record for {args.repo} #{args.pr}; review it first", file=sys.stderr)
         return 2
 
-    payload = status_for(
-        decision, observe=args.observe,
-        approvals_have=args.approvals_have, approvals_needed=args.approvals_needed,
-    )
+    token = _read_token_quietly()
+    host = None
+    if token:
+        from .hosts.github import GitHubHost
+
+        host = GitHubHost(token)
+
+    # M11: the counts come from the real approvals evaluation for this head, not from flags. Flags are a
+    # preview for the case where no evaluation can be made — a status built on typed numbers is a status that
+    # says whatever the person typing it wanted.
+    evaluation = None
+    if host is not None:
+        try:
+            evaluation = _evaluate_approvals(host=host, repo=args.repo, pr=args.pr)
+        except ApprovalRefused as exc:
+            print(f"approvals: not evaluated ({exc})", file=sys.stderr)
+        except Exception as exc:  # noqa: BLE001 - a read failure leaves the preview path
+            print(f"approvals: not evaluated ({exc})", file=sys.stderr)
+    approval_check = evaluation.check if evaluation is not None else None
+
+    typed = (int(args.approvals_have), int(args.approvals_needed))
+    if approval_check is not None:
+        have, needed = approval_check.present, approval_check.required
+        if typed != (0, 0) and typed != (have, needed):
+            print(f"note: ignoring --approvals-have/--needed {typed}; the policy was evaluated for this "
+                  f"head, and it says {have} of {needed}", file=sys.stderr)
+        print(f"approvals: {have} of {needed} "
+              f"({'met' if approval_check.satisfied else 'not met'})")
+    else:
+        have, needed = typed
+        print("approvals: no evaluation available for this head, so "
+              f"{have} of {needed} is a PREVIEW of hand-typed counts, not an evaluation")
+
+    payload = status_for(decision, observe=args.observe, approvals_have=have, approvals_needed=needed)
     if payload is None:
         print("nothing would be written: observe mode publishes no status")
         return 0
@@ -1114,29 +1145,37 @@ def cmd_review_status(args: argparse.Namespace) -> int:
     print(f"decision: {decision.published_state} · head {decision.head_sha[:8]} · "
           f"{'finished' if decision.complete and not decision.truncated else 'not finished'}")
     print(json.dumps(payload, indent=2, sort_keys=True))
+    approvals_payload = approvals_status_for(approval_check) if approval_check is not None else None
+    if approvals_payload is not None:
+        print("approvals status:")
+        print(json.dumps(approvals_payload, indent=2, sort_keys=True))
 
     if not args.post:
         print("(not posted: pass --post to write it)")
         return 0
 
-    token = _read_token_quietly()
+    if approval_check is None:
+        # The refusal the phase asks for: posting is a write a branch rule may gate on, and a hand-typed
+        # count is not evidence. Print the preview above, write nothing.
+        print("nothing written: --post needs a real approvals evaluation for this head. Hand-typed "
+              "--approvals-have/--needed counts are a preview only, because a required status must not be "
+              "built on numbers the operator chose.", file=sys.stderr)
+        return 2
     if not token:
         print("no GitHub token found; cannot post.", file=sys.stderr)
         return 2
-    from .hosts.github import GitHubHost, split_slug
-
-    owner, name = split_slug(args.repo)
-    host = GitHubHost(token)
     current = host.get_pr(args.repo, args.pr).head_sha
     if current != decision.head_sha:
         print(f"nothing written: the record is for {decision.head_sha[:8]}, "
               f"the pull request's head is {current[:8]}", file=sys.stderr)
         return 3
-    return 0 if _publish_status(token=token, repo=args.repo, pr=args.pr, head=current,
-                                decision=decision, host=host,
-                                approvals_have=args.approvals_have,
-                                approvals_needed=args.approvals_needed,
-                                observe=args.observe, quiet=False) else 2
+    ok = _publish_status(token=token, repo=args.repo, pr=args.pr, head=current,
+                         decision=decision, host=host, approvals_have=have,
+                         approvals_needed=needed, observe=args.observe, quiet=False)
+    line = _publish_approvals(token=token, repo=args.repo, pr=args.pr, head=current,
+                              approvals=approval_check, host=host)
+    print(line)
+    return 0 if ok else 2
 
 
 def _publish_after_review(*, state_root: Path, token: str, repo: str, pr: int, head: str,

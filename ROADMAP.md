@@ -10,29 +10,33 @@ merges and never approves.
 
 ## v1.1 — planned
 
-### Approval rules as a required GitHub check
+### Approval rules as a required status
 
-**Status: planned, not built.**
+**Status: shipped in v1.1 (M11) as a commit status, off by default.**
 
-Today the approvals evaluation is posted as a pull request comment. It tells you what is outstanding, and
-nothing enforces it. Branch protection can require reviewers; Code-Shipper cannot require its own rule.
+The approvals evaluation is posted as a pull request comment, and since M11 it is also published as its own
+commit status, `code-shipper/approvals`, so branch protection can require it. It is a commit status rather than
+a check run because GitHub accepts check runs only from a GitHub App and Code-Shipper uses a personal token
+(decisions.md K5, D-W1). It is off until a repository opts in.
 
-v1.1 adds an optional GitHub check whose conclusion is `success` only when the approval rules are met, so
-branch protection can require it. The design is already agreed and rests on one rule that v1.0 got wrong
-twice before it was right:
+The design rests on one rule that v1.0 got wrong twice before it was right:
 
-> A green check must never read as "ready to merge" when it only means "the review is clear".
+> A green status must never read as "ready to merge" when it only means "the review is clear".
 
-Concretely, when this is built:
+Concretely:
 
-- `approvals-blocked` concludes `success` — the *review* is clear — but the title must name what is still
-  outstanding: `Review clear · approvals still needed (0 of 2)`. Shipped in v1.0 because the wording was
-  wrong and a green tick saying "Review complete" invites a merge that the rules forbid.
-- An **incomplete** review maps to `action_required`, never `neutral` and never `success`. On GitHub a
-  `neutral` conclusion satisfies a required check, so "neutral" for an unfinished review would let a merge
-  through — the exact opposite of the rule that incomplete is never a pass.
-- **Observe mode writes no check at all.** A check that passes while saying "I did not enforce anything"
-  is a check that gets read as enforcement.
+- **The review status** (`code-shipper/review`): `approvals-blocked` concludes `success` — the *review* is
+  clear — but its description must name what is still outstanding: `Review clear · approvals still needed
+  (0 of 2)`. A green tick saying "Review complete" with nothing else invites a merge that the rules forbid.
+- **The approvals status** (`code-shipper/approvals`): `success` only when the approval rules are met and the
+  evaluation finished. Not met is `failure`, and an evaluation that could not be made is `error` — silence is
+  not consent. It is never green while an approval is outstanding, which is the one thing this status exists to
+  guarantee, and it is deliberately not the same status as the review's, because a pull request can be
+  review-clear and still need two reviewers.
+- An **incomplete** review maps to `error` (D-W4), never `success` and never `pending`. A required status that
+  stays pending blocks a merge while looking like progress, and nothing arrives later to resolve it.
+- **Observe mode writes no status at all.** A status that passes while saying "I did not enforce anything"
+  is a status that gets read as enforcement.
 - Off by default. A repository opts in.
 
 Why it is not in v1.0: it is a new way to write to GitHub that no real repository has exercised, and the
