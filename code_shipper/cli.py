@@ -543,7 +543,13 @@ def cmd_review(args: argparse.Namespace) -> int:
         # One constant, three callers (D16a). The phrase used to differ on each surface.
         print(NEVER_MERGES)
         if args.dry_run:
-            print("dry run: nothing was posted and no review state was stored")
+            # `--dry-run` suppresses posting, not storage. This command has always stored the review, and
+            # from M9 it also writes the decision record that `review-status` reads — so the old line
+            # ("nothing was posted and no review state was stored") was false in the one place a user
+            # checks what happened. It now prints the files it wrote, and says what the record is for.
+            print("dry run: nothing was posted")
+            for line in _stored_paths(state_root, args.repo, args.pr):
+                print(f"  {line}")
         else:
             # Accurate, rather than a promise: this command reviews and stores; it does not post.
             # `poll` and `watch` are the posting path, and they post the same review this computed.
@@ -578,6 +584,29 @@ def cmd_review(args: argparse.Namespace) -> int:
         if not args.dry_run:
             print(f"\nsee it: code-shipper ui --repo {args.repo} --pr {args.pr}")
     return _review_exit_code(outcome)
+
+
+def _stored_paths(state_root: Path, repo: str, pr: int) -> list[str]:
+    """What a review actually wrote, as user-facing lines. Naming nothing is also an answer.
+
+    Reads the two stores' public paths and checks the disk, rather than promising files exist: a paused or
+    failed run stores no state, and a message that always claims otherwise is the defect this replaces.
+    """
+    from .review.decision import DecisionStore
+    from .review.state import ReviewStore
+
+    lines: list[str] = []
+    state_path = ReviewStore(state_root).path(repo, pr)
+    record_path = DecisionStore(state_root).path(repo, pr)
+    if state_path.exists():
+        lines.append(f"stored review state: {state_path}")
+    if record_path.exists():
+        lines.append(f"stored decision record: {record_path}")
+    if not lines:
+        lines.append(f"nothing was stored: neither {state_path} nor {record_path} exists")
+    else:
+        lines.append("the decision record is what `review-status` reads; --dry-run never suppresses storage")
+    return lines
 
 
 def cmd_approvals(args: argparse.Namespace) -> int:

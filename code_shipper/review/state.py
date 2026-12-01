@@ -108,9 +108,17 @@ class ReviewStore:
         self.base = Path(root)
         self.root = self.base / "review-state"
 
-    def _path(self, repo: str, pr: int) -> Path:
+    def path(self, repo: str, pr: int) -> Path:
+        """Where this pull request's state lives.
+
+        Public because a user-facing message has to name the file it wrote. A path a message cannot name is a
+        path the message has to describe vaguely, which is how "no review state was stored" survived M8.
+        """
         safe = repo.replace("/", "__")
         return self.root / f"{safe}-{int(pr)}.json"
+
+    def _path(self, repo: str, pr: int) -> Path:
+        return self.path(repo, pr)
 
     def load(self, repo: str, pr: int) -> ReviewState:
         """The stored state, or a fresh one.

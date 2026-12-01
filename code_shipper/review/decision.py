@@ -287,9 +287,13 @@ class DecisionStore:
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root) / "review-decisions"
 
-    def _path(self, repo: str, pr: int) -> Path:
+    def path(self, repo: str, pr: int) -> Path:
+        """Where this pull request's decision record lives (public for the same reason as ReviewStore.path)."""
         safe = repo.replace("/", "__")
         return self.root / f"{safe}-{int(pr)}.json"
+
+    def _path(self, repo: str, pr: int) -> Path:
+        return self.path(repo, pr)
 
     def save(self, decision: Decision) -> Path:
         path = self._path(decision.repo, decision.pr)
