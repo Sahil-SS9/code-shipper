@@ -1,0 +1,52 @@
+STEP 0 — M11b (HEAD at start 4a259f9647d117d892beb9ffe07474408db97211)
+
+$ grep -rn 'def merge' --include=*.py code_shipper
+code_shipper/approvals/shared.py:110:def merge(central: Policy | None, local: Policy | None, *, repo: str = "") -> Merged:
+code_shipper/review/fingerprint.py:165:    def merged_count(self) -> int:
+code_shipper/review/fingerprint.py:243:def merge_by_root_cause(items: list[Any]) -> list[MergedFinding]:
+code_shipper/review/fingerprint.py:287:def merge_by_fingerprint(items: list[Any]) -> list[MergedFinding]:
+
+$ grep -rn 'def evaluate' --include=*.py code_shipper
+code_shipper/approvals/evaluate.py:83:    def evaluated(self) -> bool:
+code_shipper/approvals/evaluate.py:153:def evaluate(policy: Policy | None, facts: Facts) -> Verdict:
+code_shipper/steward/commands.py:78:def evaluate(comment, permission_of) -> Command:
+
+$ grep -rn 'def state_for' --include=*.py code_shipper
+code_shipper/review/approvals_status.py:95:def state_for(check: ApprovalCheck) -> str | None:
+
+$ grep -rn 'def approvals_status_for' --include=*.py code_shipper
+code_shipper/review/approvals_status.py:111:def approvals_status_for(check: ApprovalCheck, *, observe: bool = False) -> dict[str, Any] | None:
+
+$ grep -rn 'def _publish_approvals' --include=*.py code_shipper
+code_shipper/cli.py:1210:def _publish_approvals(*, token: str, repo: str, pr: int, head: str, approvals: Any, host: Any) -> str:
+
+$ grep -rn 'def approvals' --include=*.py code_shipper
+code_shipper/approvals/confirm.py:31:def approvals_hash(approvals_yml: bytes | str) -> str:
+code_shipper/hosts/github.py:367:    def approvals(self, repo: str, number: int) -> list[str]:
+code_shipper/review/approvals_status.py:111:def approvals_status_for(check: ApprovalCheck, *, observe: bool = False) -> dict[str, Any] | None:
+
+$ grep -rn 'class Review' --include=*.py code_shipper
+code_shipper/hosts/base.py:95:class Review:
+code_shipper/review/report.py:25:class ReviewState:
+code_shipper/review/report.py:31:class ReviewReport:
+code_shipper/review/state.py:37:class ReviewState:
+code_shipper/review/state.py:101:class ReviewStore:
+code_shipper/review/cache.py:57:class ReviewCache:
+code_shipper/review/engine.py:33:class ReviewOutcome:
+code_shipper/review/service.py:39:class ReviewRequest:
+code_shipper/review/service.py:84:class ReviewResult:
+
+$ grep -rn 'cs-hermes-home' --include=*.py tests
+tests/test_phase5_host.py:32:        self.home = Path(tempfile.mkdtemp(prefix="cs-hermes-home-"))
+tests/test_phase5_plugin.py:263:        home = Path(tempfile.mkdtemp(prefix="cs-hermes-home-"))
+
+$ grep -rn 'build-plan' --include=*.md --include=*.py . | grep -v '^./docs/build-plan.md'
+./docs/REVISION-2.md:10:original PRD/architecture/tech-spec/build-plan. Any affected legacy wording is superseded by
+./docs/reports/M8-REPORT.md:10:`docs/build-plan.md` and `docs/HANDOFF.md` named the build home, which `tests/test_publish_hygiene.py`
+./docs/reports/M8-REPORT.md:204:5. **The wave plan was already folded into `docs/build-plan.md`** in `b47b67f` before this session, so the
+./docs/research/parity-matrix.md:55:`docs/decisions.md`, `docs/tech-spec.md`, `docs/build-plan.md`, `docs/REVISION-2.md`) by ID or
+./docs/HANDOFF.md:3:CURRENT WORK: Wave 2 (M8–M18) in `docs/build-plan.md`, starting at M8. The rules below still bind;
+./docs/HANDOFF.md:14:`docs/tech-spec.md`, `docs/build-plan.md`, `docs/reports/` (spike evidence), `docs/research/`,
+./docs/HANDOFF.md:24:1. Do ONE build-plan phase per session, then stop and write `docs/reports/M<n>-REPORT.md`.
+./docs/HANDOFF.md:84:Use the template in `docs/build-plan.md`. Reply with: verdict, 3–5 bullets, commit SHA and the
+./README.md:367:| `docs/build-plan.md` | Phases, gates, report template |

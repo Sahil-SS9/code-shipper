@@ -1,0 +1,8 @@
+A. no policy: None
+A. empty policy (error): error
+B. observe+blocked: None
+B. observe+error  : None
+C. no head        : error
+C. description    : Approvals not evaluated · not a pass (the check names no head)
+D. current/stale  : ('bob',) ('alice',)
+D. no head refused: counting approvals needs the head they are counted for
