@@ -1,7 +1,8 @@
 # HANDOFF — building Code-Shipper
 
-CURRENT WORK: Wave 2 (M8–M18) in `~/handoffs/code-shipper/build-plan.md`, starting at M8. The rules below still bind;
-the Wave 2 section adds its own (Step 0 premise check, `scripts/local-ci.sh` as the gate, invariant
+CURRENT WORK: none scheduled. Wave 2 is complete as v2 (M8–M11b); the next work is v3, not yet scheduled
+(see `ROADMAP.md`). Phases come from the build plan (kept locally by the owner, not in this repository). The rules below still bind;
+Wave 2 added its own (Step 0 premise check, `scripts/local-ci.sh` as the gate, invariant
 tests on every head). The v1 wave (Phases 0–7) is complete; the Phase 0 notes below are history.
 
 BUILD APPROVED 24/11/2026. The owner approved the CLI/TUI/Desktop wireframes (`docs/ux/`), and
@@ -11,7 +12,7 @@ canonical docs, so read them rather than the addendum; `REVISION-2.md` stays as 
 
 You are a coding agent building Code-Shipper from this spec pack. Read this file first, then in
 order: `docs/decisions.md` (binding), `docs/prd.md`, `docs/architecture.md`,
-`docs/tech-spec.md`, `~/handoffs/code-shipper/build-plan.md`, `docs/reports/` (spike evidence),
+`docs/tech-spec.md`, the build plan (kept locally by the owner, not in this repository), `docs/reports/` (spike evidence),
 `docs/research/`,
 `docs/adr/`.
 
@@ -82,5 +83,19 @@ pinned upstream; test in an isolated `HERMES_HOME`.
 
 ## Report
 
-Use the template in `~/handoffs/code-shipper/build-plan.md`. Reply with: verdict, 3–5 bullets, commit SHA and the
+Use this template for `docs/reports/M<n>-REPORT.md`. Reply with: verdict, 3–5 bullets, commit SHA and the
 report path.
+
+```
+# M<n> report
+Verdict: READY FOR REVIEW | BLOCKED
+Commit: <full sha>
+Step 0: HEAD at start <sha>; symbols found (grep quoted); RED still red at start: yes/no
+Invariants: test_never_merges + test_check_role unmodified on HEAD: <quoted result>
+Gate items:
+- <item>: VERIFIED | PARTIAL | NOT DONE — evidence: <path>
+Deviations from spec (with reason):
+Open risks:
+Owner questions:
+Plain-English summary (≤ 8 lines):
+```

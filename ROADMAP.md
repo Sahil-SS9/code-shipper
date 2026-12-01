@@ -8,11 +8,20 @@ between "not yet" and "not ever" — most of the entries below are the second ki
 Review, fix, approvals, the three surfaces, the CLI, the Hermes plugin. Advisory only: Code-Shipper never
 merges and never approves.
 
-## v1.1 — planned
+## v2 — what ships
+
+An honest review record and two GitHub commit statuses a repository can require. Off by default: a repository
+opts in. Still advisory: Code-Shipper never merges and never approves.
+
+- **The review never says "fine" when it is not sure.** A review that could not read everything, did not finish,
+  or still has an open important finding on the pull request is not reported clear.
+- **One decision record per review**: what was read, what was skipped, what was found and what happened to
+  each finding. The published result is derived from it.
+- **The review status** and **the approvals status**, below.
 
 ### Approval rules as a required status
 
-**Status: shipped in v1.1 (M11) as a commit status, off by default.**
+**Status: shipped in v2 as a commit status, off by default.**
 
 The approvals evaluation is posted as a pull request comment, and since M11 it is also published as its own
 commit status, `code-shipper/approvals`, so branch protection can require it. It is a commit status rather than
@@ -47,10 +56,24 @@ Concretely:
   `error`, and the write path refuses to publish it at all (M11b).
 - Off by default. A repository opts in.
 
-Why it is not in v1.0: it is a new way to write to GitHub that no real repository has exercised, and the
+Why it was not in v1.0: it is a new way to write to GitHub that no real repository has exercised, and the
 failure mode is a merge that should not have happened.
 
-## Future (after v1.1) — noted, not scheduled
+## v3 — planned
+
+Not built. Listed so the order and the limits are public before any of it is written.
+
+- **Agent approval.** Code-Shipper may approve a pull request, never merge it. Opt-in per repository, under a
+  separate approver identity, only when every condition in the repository's approval policy is met, and withdrawn
+  when new commits are pushed.
+- **Reading other scanners' reports** in SARIF 2.1.0, so their findings sit beside Code-Shipper's own.
+- **Sorting those findings** into real, false alarm, and needs a person.
+- **Suggested fixes a person accepts in one click**, checked on the exact code they apply to. Never pushed
+  automatically.
+- **Live progress while a review runs.**
+- **Extra measurements**, such as the false-alarm rate over a larger set of pull requests.
+
+## Future (after v3) — noted, not scheduled
 
 ### PR reading guide
 Idea borrowed from [hermes-tern](https://github.com/alt-glitch/hermes-tern)'s `write_review_guide`. On
@@ -63,12 +86,16 @@ the branch has moved on. Advisory only: no approve, no merge. Shown in the CLI, 
 - The Hermes `/ship` plugin remembers which pull requests the current conversation is looking after.
 - Optional: findings in a format Tern's `prs` panel can show, so the two tools sit side by side.
 
-## v1.0 — deliberate non-goals
+### Did this pull request switch something on?
+An idea only: flag a pull request that turns on a feature, permission or setting that was off before, so a
+reviewer sees the change in behaviour rather than just the change in code.
+
+## Deliberate non-goals (v1 and v2)
 
 | Not built | Why |
 |---|---|
 | Merging | The whole point. A human merges. There is no merge method on the broker at all, not a disabled one. |
-| Approving | Code-Shipper reports; it does not approve. No verdict is ever `APPROVED`. |
+| Approving | Not in v1 or v2: Code-Shipper reports; it does not approve, and no verdict is ever `APPROVED`. Planned for v3, opt-in per repository only (see above). |
 | A Hermes Desktop panel | The desktop surface is the HTML page `ship-page` writes, or the terminal board. A panel inside the Hermes desktop would be a fourth place holding presentation logic. |
 | Webhooks | Polling with our own wall clock. A webhook receiver is a service to run and secure. |
 | Server-side storage | State lives in a local directory. A service is a different product. |

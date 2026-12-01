@@ -177,3 +177,30 @@ Plain-English summary:
 - `~/.hermes/cache/scratch/cs-m11/` (M11) is still there for the same reason.
 - No extra git worktrees: `git worktree list` shows `main` and this branch only.
 - `~/.hermes/cache/scratch/cs-m11b/export-final/` is a `git archive` of `3090de7`, not a checkout.
+
+## M11c addendum — release docs (owner handed the close-out to KENSEI)
+
+Two M11b docs items were missed and are fixed here, docs and one test file only, no code:
+
+- The build plan pointer named a file that does not exist. README, `docs/HANDOFF.md` and the parity matrix now
+  say the plan is kept locally by the owner and name no path; the report template moved into `docs/HANDOFF.md`;
+  its current-work line says Wave 2 is complete as v2 and v3 is not yet scheduled.
+- `ROADMAP.md` names the release v2 (was v1.1), adds a "v3 — planned" section (agent approval, SARIF ingest,
+  triage, one-click suggested fixes, live progress, measurements), README no longer describes agent approval as
+  available (it is v3), tech-spec §4.2 states the approvals status as built (observe writes nothing), adds "did this PR switch something on?" as a
+  Future idea, and the Approving non-goal now says not in v1 or v2, planned opt-in for v3. Merging is unchanged.
+  `tests/test_roadmap_wording.py` follows the new headings and gains two assertions (no `v1.1`; v3 is planned
+  and never merges; Merging stays a non-goal).
+
+Owner answers to this report's questions: stale approvals stay in the comment only; `review-status --post`
+stays flag-gated; M12 is v3 and the approver role stays `frozenset()`.
+
+`grep -rn "handoffs/code-shipper/build-plan\|v1\.1" README.md ROADMAP.md docs/HANDOFF.md docs/research/` → no
+output (exit 1). Gate: `scripts/local-ci.sh` RESULT: PASS (8 passed), 1789 tests OK (skipped=10) on each of
+3.11/3.12/3.13, no `cs-hermes-home-*` left in /tmp afterwards.
+
+Live proof (the open risk above, now closed): on `Sahil-SS9/code-shipper-sandbox` PR #31, whose base branch
+carries a one-approval policy, a quick review then `review-status 31 --post` wrote and read back both statuses
+on head `5e5feb4`: `code-shipper/review` success "Review clear · approvals still needed (0 of 1)" and
+`code-shipper/approvals` failure "Approvals needed · 0 of 1 (1 more required)". The reviews API's `commit_id`
+was also read from real payloads on PRs #1 and #25 and matched each review's commit.

@@ -21,8 +21,8 @@ across agent harnesses (Hermes, Claude Code, Codex, OpenCode, or a direct model 
   credential, every write goes through a broker whose allowlist has no merge operation, and no
   surface offers a merge button. A person merges.
 - **Approvals**: a policy file in your repo (`.code-shipper/approvals.yml`) says how many people
-  must approve which paths. Observe mode first. Letting the agent approve low-risk changes is an
-  opt-in flag, off by default, and needs a separate approver identity.
+  must approve which paths. Observe mode first. The agent itself never approves in v2; letting it
+  approve low-risk changes is planned for v3, opt-in, off by default, with a separate approver identity.
 - **Triggers**: `/ship` (or `code-shipper ship`) on your current change, or opt-in polling of
   chosen pull requests while you run it.
 
@@ -187,7 +187,7 @@ py -3 -m unittest discover -s tests -t . -q
 
 | Platform | Unit tests | A real contained fix run |
 |---|---|---|
-| Linux | **yes** — 1787 tests, 3.11 / 3.12 / 3.13, run locally | yes |
+| Linux | **yes** — 1789 tests, 3.11 / 3.12 / 3.13, run locally | yes |
 | macOS | **last passed on CI at `ccfbefa`; untested since** | no |
 | Windows | **last passed on CI at `ccfbefa`; untested since** | no |
 
@@ -388,12 +388,11 @@ your change already touches may be edited, and nothing is staged, committed or p
 
 | File | What it holds |
 |------|---------------|
-| `docs/HANDOFF.md` | Start here if you are building it |
+| `docs/HANDOFF.md` | Start here if you are building it: build rules and the phase report template (the build plan is kept locally by the owner, not in this repository) |
 | `docs/decisions.md` | Owner decisions (binding), research facts, proposed defaults |
 | `docs/prd.md` | Problem, users, requirements, metrics, risks |
 | `docs/architecture.md` | C4 diagrams, flows, trust boundaries |
 | `docs/tech-spec.md` | Interfaces, numbers, policy grammar, broker, tests |
-| `~/handoffs/code-shipper/build-plan.md` | Phases, gates, report template (kept out of this repo) |
 | `docs/REVISION-2.md` | Revision 2 body, retained as audit trail (folded into the docs above) |
 | `docs/reports/` | Spike evidence, including the rootless containment probe |
 | `docs/adr/` | Architecture decision records |

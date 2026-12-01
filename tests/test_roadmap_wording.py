@@ -21,7 +21,7 @@ ROADMAP = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
 
 def section() -> str:
     start = ROADMAP.index("### Approval rules as a required status")
-    end = ROADMAP.index("## Future (after v1.1)")
+    end = ROADMAP.index("## v3 — planned")
     return ROADMAP[start:end]
 
 
@@ -77,6 +77,17 @@ class ApprovalSectionTests(unittest.TestCase):
         body = section()
         self.assertIn("Total", body,
                       "observe is not described as unconditional, which is the rule M11b fixed")
+
+    def test_the_release_is_named_v2_and_v3_is_only_planned(self) -> None:
+        self.assertNotIn("v1.1", ROADMAP, "the Wave 2 release is v2; a stale v1.1 name survived")
+        self.assertIn("## v2 — what ships", ROADMAP)
+        v3 = ROADMAP.split("## v3 — planned", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Not built", v3)
+        self.assertIn("never merge", v3.lower())
+        self.assertIn("opt-in per repository", v3.lower())
+
+    def test_merging_stays_a_non_goal(self) -> None:
+        self.assertIn("| Merging | The whole point. A human merges.", ROADMAP)
 
     def test_it_stays_off_by_default(self) -> None:
         self.assertIn("off by default", section().lower())
