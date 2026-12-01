@@ -36,7 +36,15 @@ Concretely:
 - An **incomplete** review maps to `error` (D-W4), never `success` and never `pending`. A required status that
   stays pending blocks a merge while looking like progress, and nothing arrives later to resolve it.
 - **Observe mode writes no status at all.** A status that passes while saying "I did not enforce anything"
-  is a status that gets read as enforcement.
+  is a status that gets read as enforcement. Total: an observe-only policy whose rule blocks the pull request,
+  or whose policy fails to parse, still writes nothing (M11b).
+- **A repository with no policy gets no status.** Absence is not a verdict: nothing to enforce is not a failure,
+  and a red X that means "you have not configured me" teaches people to ignore the context. A policy file that
+  exists and declares no rules is an error, because someone meant it to do something (M11b).
+- **An approval counts only for the head it was given on.** Approving commit A does not approve head B; the
+  status comment names the approvals it did not count, so the number is explainable (M11b).
+- **A check that names no head is never green.** A status has to be about a commit; a headless check maps to
+  `error`, and the write path refuses to publish it at all (M11b).
 - Off by default. A repository opts in.
 
 Why it is not in v1.0: it is a new way to write to GitHub that no real repository has exercised, and the

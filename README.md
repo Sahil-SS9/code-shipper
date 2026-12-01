@@ -187,7 +187,7 @@ py -3 -m unittest discover -s tests -t . -q
 
 | Platform | Unit tests | A real contained fix run |
 |---|---|---|
-| Linux | **yes** — 1778 tests, 3.11 / 3.12 / 3.13, run locally | yes |
+| Linux | **yes** — 1787 tests, 3.11 / 3.12 / 3.13, run locally | yes |
 | macOS | **last passed on CI at `ccfbefa`; untested since** | no |
 | Windows | **last passed on CI at `ccfbefa`; untested since** | no |
 
@@ -286,6 +286,35 @@ closed, not open. If you want the gate to clear without a human watching, run `p
 Two writes on one head are the same status with a new state, not two statuses: the context is fixed, and a
 combined status is the latest per context. Retrying is therefore safe, and a status written for a head the
 pull request has moved past is refused rather than published.
+
+### Require your approval rules as their own status
+
+The review status cannot be the approval gate. A pull request can be review-clear and still need two
+reviewers, and a branch rule can only require a *status* — so the approval rules get their own context,
+`code-shipper/approvals`, published through the same token and the same opt-in.
+
+| The approval rules | Status | Description |
+|---|---|---|
+| met, and the evaluation finished | `success` | `Approvals met · 2 of 2` |
+| not met | `failure` | `Approvals needed · 1 of 2 (1 more required)` |
+| blocked as it stands (its own policy edited, a draft, a label) | `failure` | the reason |
+| could not be evaluated (bad policy, unreadable base) | `error` | the reason, and never a pass |
+| no approvals policy in the repository at all | nothing written | — |
+| policy in observe mode | nothing written | — |
+
+The third row is the one that matters in practice: a green approvals status with approvals outstanding is the
+defect this status exists to prevent, so it is unreachable rather than merely unlikely.
+
+Two rules decide what counts as an approval, and both are needed:
+
+- the reviewer's **latest** review wins, so approving and then requesting changes is not an approval; and
+- the approval must be on the pull request's **current head**. An approval given three pushes ago is an opinion
+  about an earlier tree. It is not counted, and the status comment names it — "Also approved on an earlier
+  commit, not counted for this head: alice" — so the count does not look wrong to the person who approved.
+
+`review-status` prints both payloads from the real evaluation and says which of the two, and `--post` refuses to
+write either from counts typed on the command line: `--approvals-have/--approvals-needed` are a printed preview
+for when a policy cannot be read, not evidence.
 
 Surfaces: a scriptable CLI, a terminal board and a Hermes Desktop page share one state and action
 service. All three read the **stored review state** for a pull request — the same state `review`, `poll`

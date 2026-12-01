@@ -67,6 +67,17 @@ class ApprovalSectionTests(unittest.TestCase):
     def test_observe_writes_no_status(self) -> None:
         self.assertIn("Observe mode writes no status", section())
 
+    def test_the_m11b_rules_are_stated(self) -> None:
+        body = section()
+        self.assertIn("no policy gets no status", body)
+        self.assertIn("only for the head it was given on", body)
+        self.assertIn("names no head", body)
+
+    def test_observe_is_stated_as_total(self) -> None:
+        body = section()
+        self.assertIn("Total", body,
+                      "observe is not described as unconditional, which is the rule M11b fixed")
+
     def test_it_stays_off_by_default(self) -> None:
         self.assertIn("off by default", section().lower())
 
