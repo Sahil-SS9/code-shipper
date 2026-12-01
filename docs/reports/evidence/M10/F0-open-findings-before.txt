@@ -1,0 +1,30 @@
+{
+  "A_cached_rerun": {
+    "first": {
+      "published_state": "findings",
+      "cached": false,
+      "incremental": false,
+      "open_important": 1,
+      "confirmed_important": 2
+    },
+    "second": {
+      "published_state": "clear",
+      "cached": true,
+      "incremental": false,
+      "open_important": 1,
+      "confirmed_important": 0
+    },
+    "second_calls": 0,
+    "union_important": 1
+  },
+  "B_incremental_clean_pass": {
+    "decision": {
+      "published_state": "clear",
+      "cached": false,
+      "incremental": true,
+      "open_important": 1,
+      "confirmed_important": 0
+    },
+    "union_important": 1
+  }
+}
