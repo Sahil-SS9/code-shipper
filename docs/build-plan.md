@@ -193,8 +193,8 @@ owner approves each; M18 is a sketch only. One phase per session, then the repor
 
 ### Where and how to work (Wave 2)
 
-- **Worktree:** `/home/kensei/repos/code-shipper-wave-2`, branch `feature/wave-2`. Never commit in
-  `/home/kensei/repos/code-shipper` (that checkout stays on `main`).
+- **Worktree:** `~/repos/code-shipper-wave-2`, branch `feature/wave-2`. Never commit in
+  `~/repos/code-shipper` (that checkout stays on `main`).
 - **Push:** after each commit that passes the gate, `git push origin feature/wave-2`. Never push
   `main`, never merge, never force-push, never create tags, never open or merge a PR. The owner merges
   `feature/wave-2` into `main` when he approves; until then nothing reaches `main`.
