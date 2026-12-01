@@ -187,7 +187,7 @@ py -3 -m unittest discover -s tests -t . -q
 
 | Platform | Unit tests | A real contained fix run |
 |---|---|---|
-| Linux | **yes** — 1617 tests, 3.11 / 3.12 / 3.13, run locally | yes |
+| Linux | **yes** — 1624 tests, 3.11 / 3.12 / 3.13, run locally | yes |
 | macOS | **last passed on CI at `ccfbefa`; untested since** | no |
 | Windows | **last passed on CI at `ccfbefa`; untested since** | no |
 
@@ -230,6 +230,9 @@ Every command that reports a review result uses the same four codes, so a wrappe
 `3` is deliberately distinct from `2`. An incomplete review is not a tool failure and it is not a clean
 result: it can be retried, and treating it as either success or error would be wrong in opposite
 directions. `code-shipper --help` prints the same list.
+
+A pull request too large for one prompt exits **3**, not 0: the diff is cut at `MAX_DIFF_CHARS`, the files
+past the cut are named as truncated, and a review that could not read the whole change has not finished.
 
 ## Protect your default branch
 

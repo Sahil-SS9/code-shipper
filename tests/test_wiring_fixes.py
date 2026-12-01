@@ -471,7 +471,7 @@ class ReviewExitCodeContractTests(unittest.TestCase):
     "findings" and invites a fix loop over a review that never finished.
     """
 
-    def _result(self, *, complete=True, findings=(), errors=(), paused=False):
+    def _result(self, *, complete=True, findings=(), errors=(), paused=False, truncated=()):
         """A stand-in review outcome. Named `_result`, not `_outcome`: `_Outcome` is unittest's own type
         and the class definition shadowed it, which failed every test in this class with a TypeError."""
         class Plan:
@@ -486,6 +486,9 @@ class ReviewExitCodeContractTests(unittest.TestCase):
         result.findings = list(findings)
         result.plan = Plan()
         result.paused = paused
+        # Mirrors the real outcome: a stub narrower than the product is how a contract test stops testing
+        # the contract. `truncated` arrived with M9's follow-up, which makes a cut-off diff incomplete.
+        result.truncated_paths = tuple(truncated)
         return result
 
     def _code(self, **kwargs) -> int:
@@ -507,6 +510,16 @@ class ReviewExitCodeContractTests(unittest.TestCase):
 
     def test_an_error_exits_two(self) -> None:
         self.assertEqual(self._code(complete=False, errors=["boom"]), 2)
+
+    def test_a_truncated_review_exits_three_even_though_it_carries_an_error(self) -> None:
+        """A cut-off diff is incomplete, not broken: the run reviewed what it could and can be retried.
+
+        It carries an error so the reason is visible everywhere errors are shown, which would otherwise
+        make it exit 2 and tell a wrapper the tool had failed.
+        """
+        self.assertEqual(
+            self._code(complete=False, errors=["diff truncated: 2 files were not shown"],
+                       truncated=("end.py", "tail.py")), 3)
 
     def test_findings_never_give_zero_whatever_else_is_true(self) -> None:
         finding = type("F", (), {"severity": "critical"})()

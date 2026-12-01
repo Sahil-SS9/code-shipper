@@ -422,9 +422,24 @@ def review(
     # only the instructions around it differ.
     _block, outcome.covered_paths = diff_text_with_coverage(diff)
     shown = set(outcome.covered_paths)
+    # `patch.path`, not `display_path`: covered_paths carries paths, so a list of "old -> new" strings
+    # cannot be compared with it. A caller asking "which files did this run not look at?" needs the same
+    # name for a file on both sides of the question.
     outcome.truncated_paths = tuple(
-        patch.display_path for patch in diff.files if patch.path not in shown
+        patch.path for patch in diff.files if patch.path not in shown
     )
+    # A cut-off diff is not a finished review. M8 stopped the cut-off pass clearing findings and made the
+    # coverage summary say which files were dropped, but the run still completed and the CLI still exited
+    # 0 — the README's word for "clean" — over code no lens had seen (measured at 4d1a53c). Very large
+    # pull requests therefore exit 3 now; that is the honest answer, not a regression.
+    if outcome.truncated_paths:
+        not_shown = len(outcome.truncated_paths)
+        plural = "file was" if not_shown == 1 else "files were"
+        outcome.complete = False
+        outcome.errors.append(
+            f"diff truncated: {not_shown} {plural} not shown to any lens "
+            f"(MAX_DIFF_CHARS cut), so this review did not cover the whole change"
+        )
 
     for lens in select(level):
         outcome.lenses_run.append(lens.name)
