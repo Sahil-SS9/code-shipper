@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from ..harness.base import AgentTask, Budget, Harness, HarnessError
 from ..hosts.base import Diff
 from .contract import contract_for
-from .framing import untrusted_block
+from .framing import neutralise, untrusted_block
 from .memory import Store as LessonStore, apply_to_prompt, DEFAULT_MODE as MEMORY_DEFAULT_MODE
 from .lenses import FINDINGS_SCHEMA, Lens, select
 from .rank import PostingPlan, plan
@@ -42,6 +42,11 @@ class ReviewOutcome:
     plan: PostingPlan | None = None
     complete: bool = True
     errors: list[str] = field(default_factory=list)
+    # What the lens prompts actually carried, and what the MAX_DIFF_CHARS cut removed. `advance` may only
+    # clear findings in `covered_paths`; `truncated_paths` is what M9's decision record reports as "not
+    # looked at" instead of letting a cut-off pass read as complete coverage.
+    covered_paths: tuple[str, ...] = ()
+    truncated_paths: tuple[str, ...] = ()
 
     @property
     def findings(self) -> list[Finding]:
@@ -63,23 +68,43 @@ class ReviewOutcome:
         }
 
 
-def diff_text(diff: Diff, *, limit: int = MAX_DIFF_CHARS) -> str:
-    """Render a diff for a prompt, truncated with a note rather than silently cut."""
+def diff_text_with_coverage(diff: Diff, *, limit: int = MAX_DIFF_CHARS) -> tuple[str, tuple[str, ...]]:
+    """Render a diff for a prompt, and report which files actually reached the text.
+
+    The coverage half is not decoration. A caller that treats every file in the diff as "reviewed" will
+    clear findings in files the lens never received: measured at 4dfdd4a, an important finding in a file
+    past the cut was cleared by a complete pass that had only been shown the truncation notice.
+
+    The cost of a block is measured *escaped*, because the block is neutralised inside an untrusted frame
+    and a diff full of ``<`` grows when it is escaped. Counting raw characters here would let the frame's
+    own limit cut files this function had already reported as covered.
+    """
     chunks: list[str] = []
+    covered: list[str] = []
     total = 0
     for file in diff.files:
         header = f"--- {file.display_path} ({file.status})"
         body = file.patch or "(no patch: binary or too large)"
         block = f"{header}\n{body}"
-        if total + len(block) > limit:
+        cost = len(neutralise(block)) + (2 if chunks else 0)  # the "\n\n" joiner between blocks
+        if total + cost > limit:
             chunks.append(
                 f"--- [diff truncated at {limit} characters; "
                 f"{len(diff.files) - len(chunks)} file(s) not shown]"
             )
             break
         chunks.append(block)
-        total += len(block)
-    return "\n\n".join(chunks) if chunks else "(empty diff)"
+        covered.append(file.path)
+        if file.old_path and file.old_path != file.path:
+            # A rename is shown as one block covering both names; a finding may name either.
+            covered.append(file.old_path)
+        total += cost
+    return ("\n\n".join(chunks) if chunks else "(empty diff)"), tuple(covered)
+
+
+def diff_text(diff: Diff, *, limit: int = MAX_DIFF_CHARS) -> str:
+    """Render a diff for a prompt, truncated with a note rather than silently cut."""
+    return diff_text_with_coverage(diff, limit=limit)[0]
 
 
 MAX_INTENT_CHARS = 2_000
@@ -374,6 +399,15 @@ def review(
             )
         outcome.lessons_dropped = len(dropped)
     outcome.lessons_chars = len(lessons)
+
+    # What the lens prompts will carry. Computed once from the same function `lens_prompt` uses, so the
+    # coverage claim and the prompt cannot disagree; the diff block is identical for every lens because
+    # only the instructions around it differ.
+    _block, outcome.covered_paths = diff_text_with_coverage(diff)
+    shown = set(outcome.covered_paths)
+    outcome.truncated_paths = tuple(
+        patch.display_path for patch in diff.files if patch.path not in shown
+    )
 
     for lens in select(level):
         outcome.lenses_run.append(lens.name)

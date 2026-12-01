@@ -123,21 +123,28 @@ class ReviewResult:
         return payload
 
 
-def _coverage(diff: Diff, ignored: list[str], findings: list[Any]) -> dict[str, Any]:
+def _coverage(diff: Diff, ignored: list[str], findings: list[Any], *,
+              covered: tuple[str, ...] | None = None,
+              truncated: tuple[str, ...] = ()) -> dict[str, Any]:
     """What was looked at, per file, and what it produced (C9).
 
     A file with no findings is a statement worth making explicitly: it is what separates "reviewed and
-    clean" from "never opened".
+    clean" from "never opened". So `covered` is what the lens prompt actually carried, and a file past
+    the diff cut is listed as truncated rather than counted as reviewed — otherwise this summary makes
+    the same false claim the state used to.
     """
     with_findings = {getattr(f, "path", "") for f in findings}
-    files = [patch.path for patch in diff.files]
+    all_files = [patch.path for patch in diff.files]
+    files = all_files if covered is None else [path for path in all_files if path in set(covered)]
     return {
         "files_reviewed": len(files),
         "files_with_findings": len([f for f in files if f in with_findings]),
         "files_clean": len([f for f in files if f not in with_findings]),
         "files_ignored": len(ignored),
+        "files_truncated": len(truncated),
         "reviewed": files,
         "clean": [f for f in files if f not in with_findings],
+        "truncated": list(truncated),
     }
 
 
@@ -285,7 +292,11 @@ def run(
         head_sha=request.head_sha,
         complete=outcome.complete,
         findings=outcome.findings,
-        covered_paths=[patch.path for patch in diff.files],
+        # Only the paths the lens prompt actually carried. Handing over every path in the diff is how a
+        # finding in a file past the MAX_DIFF_CHARS cut was cleared by a pass that never saw it
+        # (measured at 4dfdd4a); a cut-off pass has not looked at the files beyond the cut, so it has no
+        # standing to declare them resolved.
+        covered_paths=list(outcome.covered_paths),
         now=clock() if clock else None,
     )
     if request.title:
@@ -327,7 +338,8 @@ def run(
         ignored_summary=summarise_skipped(ignored),
         model_calls=len(outcome.lenses_run) + (1 if outcome.raw_findings else 0),
         profile=profile,
-        coverage=_coverage(diff, ignored, outcome.findings),
+        coverage=_coverage(diff, ignored, outcome.findings, covered=outcome.covered_paths,
+                           truncated=outcome.truncated_paths),
         union_important=tuple(sorted(state.important_fingerprints())),
         guard_note=guard.body_note() if guard is not None else "",
         risk=risk_payload,
