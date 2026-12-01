@@ -111,7 +111,7 @@ class RoundTests(unittest.TestCase):
     def test_a_policy_in_observe_mode_writes_no_approvals_status(self) -> None:
         line = self.publish(approvals=ApprovalCheck(head_sha=HEAD, required=2, present=0, observe_only=True))
         self.assertNotIn(APPROVALS_CONTEXT, self.host.statuses)
-        self.assertIn("observe mode", line)
+        self.assertIn("observe only", line)
 
     def test_no_approvals_answer_writes_only_the_review_status(self) -> None:
         line = self.publish(approvals=None)

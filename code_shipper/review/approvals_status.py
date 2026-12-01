@@ -64,8 +64,13 @@ class ApprovalCheck:
     block_reason: str = ""
     observe_only: bool = False
     errors: tuple[str, ...] = field(default_factory=tuple)
-    # False when no evaluation happened at all (no policy, host unreadable, nothing to apply).
+    # False when no evaluation happened at all (host unreadable, nothing to apply).
     evaluated: bool = True
+    # True when the repository has no approvals policy at all — neither `.code-shipper/approvals.yml` nor a
+    # `code-shipper.yml` approvals block, at the PR's base commit. A repository that opts in without a policy
+    # is not failing; it has nothing to enforce, so it gets no status. An `error` here would put a red X on
+    # every pull request forever and teach everyone to ignore the context.
+    policy_absent: bool = False
 
     @property
     def finished(self) -> bool:
@@ -94,9 +99,14 @@ class ApprovalCheck:
 # the rules are met and the evaluation finished.
 def state_for(check: ApprovalCheck) -> str | None:
     """The commit-status state for this check, or None when nothing should be written."""
-    if check.observe_only and check.finished and not check.blocked:
-        # Observe never blocks, so there is nothing to gate on. Writing `success` here would be green while
-        # approvals are outstanding; writing `failure` would enforce a rule that says it is not enforcing.
+    # Observe first and unconditionally. M11's version only skipped observe when the evaluation had finished
+    # and was unblocked, so an observe-only policy whose rule blocked the PR (its own policy file edited, say)
+    # or whose evaluation errored published `failure` or `error` — enforcement from a rule that says it does
+    # not enforce. The rule is total: a policy in observe mode never writes a status.
+    if check.observe_only:
+        return None
+    # No policy at all is not a verdict. It is the absence of one, and the honest output is no status.
+    if check.policy_absent:
         return None
     if not check.finished:
         return "error"

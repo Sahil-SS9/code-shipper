@@ -1221,7 +1221,13 @@ def _publish_approvals(*, token: str, repo: str, pr: int, head: str, approvals: 
                 f"head is {head[:8]})")
     payload = approvals_status_for(approvals)
     if payload is None:
-        return "approvals status: nothing written (observe mode or a policy that does not enforce)"
+        # Say which of the two reasons it was. "Nothing written" with no reason is indistinguishable from a
+        # bug, and the two cases mean opposite things: nothing to enforce, versus a rule that is not enforcing.
+        if getattr(approvals, "policy_absent", False):
+            return "approvals status: nothing written (no approvals policy in this repository)"
+        if getattr(approvals, "observe_only", False):
+            return "approvals status: nothing written (the policy is observe only)"
+        return "approvals status: nothing written"
     try:
         Broker(token=token, repo=repo).write_status(
             pr=pr, head_sha=head, observed_head=head, state=payload["state"],
@@ -1495,11 +1501,16 @@ class ApprovalEvaluation:
     facts: Any = None
     policy: Any = None
     error: str = ""
+    # No approvals configuration at all, at the base commit. Distinct from `error`: nothing is wrong, there is
+    # simply nothing to enforce.
+    policy_absent: bool = False
 
     @property
     def check(self) -> Any:
         from .review.approvals_status import ApprovalCheck
 
+        if self.policy_absent:
+            return ApprovalCheck(head_sha=self.head_sha, policy_absent=True)
         if self.error or self.verdict is None:
             return ApprovalCheck(head_sha=self.head_sha, evaluated=False,
                                  errors=(self.error or "no evaluation",))
@@ -1564,14 +1575,26 @@ def _evaluate_approvals(*, host: Any, repo: str, pr: int) -> "ApprovalEvaluation
     except Exception:  # noqa: BLE001
         local_text = ""
 
+    if not central_text.strip() and not local_text.strip():
+        # Nothing to enforce. Not an error: a repository can opt in to status publishing before it writes a
+        # policy, and a red X on every pull request is not a useful way to say "no rules here".
+        print("  approvals: no approvals policy at the base commit; nothing to enforce")
+        return ApprovalEvaluation(head_sha=head_sha, policy_absent=True)
+
     try:
-        central = parse(central_text, source="central") if central_text else None
-        local = parse(local_text, source="base") if local_text else None
+        central = parse(central_text, source="central") if central_text.strip() else None
+        local = parse(local_text, source="base") if local_text.strip() else None
     except PolicyError as exc:
         print(f"  approvals: the policy is invalid: {exc}")
         return ApprovalEvaluation(head_sha=head_sha, error=str(exc))
 
     merged = merge(central, local, repo=repo)
+    if not getattr(merged.policy, "rules", ()):
+        # A file that exists and declares no rules is a mistake, not an absence: someone wrote a policy
+        # expecting it to do something. Silence would look like compliance.
+        detail = "the approvals configuration declares no rules"
+        print(f"  approvals: {detail}")
+        return ApprovalEvaluation(head_sha=head_sha, error=detail)
     for refusal in merged.refused:
         print(f"  approvals: {refusal}")
 
