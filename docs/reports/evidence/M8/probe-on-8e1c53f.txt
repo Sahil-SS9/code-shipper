@@ -1,0 +1,41 @@
+{
+  "p1_cache_depth": {
+    "first": {
+      "confirmed": 1,
+      "level": "quick",
+      "calls": 2
+    },
+    "second_requested_deep": {
+      "cached": true,
+      "reported_level": "quick",
+      "confirmed_this_run": 1,
+      "new_calls": 0,
+      "important_open": 1
+    }
+  },
+  "p2_missing_verdict": {
+    "raw": 3,
+    "confirmed": 0,
+    "complete": false,
+    "errors": []
+  },
+  "p3_truncation": {
+    "open_important_before": 1,
+    "second_pass_complete": true,
+    "lens_saw_truncation_notice": true,
+    "lens_saw_end_py": false,
+    "open_important_after": 1
+  },
+  "p4_write_check": {
+    "requests": 2,
+    "urls": [
+      "https://api.github.com/repos/o/r/check-runs",
+      "https://api.github.com/repos/o/r/check-runs"
+    ],
+    "conclusions": [
+      "failure",
+      "failure"
+    ]
+  }
+}
+{"extra_observe_incomplete": null}

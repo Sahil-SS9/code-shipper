@@ -1,0 +1,21 @@
+== unit tests
+  File "~/repos/.cs-m8-head/tests/test_readme_walkthrough.py", line 84, in test_the_test_count_is_current
+    self.assertEqual(claimed, actual,
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+                     f"README says {claimed} tests; the suite discovers {actual}")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1585 != 1586 : README says 1585 tests; the suite discovers 1586
+
+======================================================================
+FAIL: test_this_fails (tests.test_zzz_m8_red.Injected.test_this_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/.cs-m8-head/tests/test_zzz_m8_red.py", line 7, in test_this_fails
+    self.fail("injected failure: the suite is red")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: injected failure: the suite is red
+
+----------------------------------------------------------------------
+Ran 1586 tests in 303.137s
+
+FAILED (failures=2, skipped=10)

@@ -1,0 +1,28 @@
+local-ci  ·  repo ~/repos/.cs-m8-g-head
+sealed: yes
+run dir: /tmp/local-ci.2EDElH
+
+gates
+-----
+  PASS   syntax/3.11                  every source file compiles
+  PASS   syntax/3.12                  every source file compiles
+  PASS   syntax/3.13                  every source file compiles
+  PASS   tests/3.11                   Ran 1617 tests in 285.912s OK (skipped=10) 
+  PASS   tests/3.12                   Ran 1617 tests in 277.706s OK (skipped=10) 
+  PASS   tests/3.13                   Ran 1617 tests in 279.113s OK (skipped=10) 
+  PASS   imports                      every shipped module imports cleanly
+  PASS   seal                         run dir /tmp/local-ci.2EDElH (base /tmp), no credentials read
+
+summary
+-------
+syntax/3.11 PASS   every source file compiles
+syntax/3.12 PASS   every source file compiles
+syntax/3.13 PASS   every source file compiles
+tests/3.11 PASS   Ran 1617 tests in 285.912s OK (skipped=10) 
+tests/3.12 PASS   Ran 1617 tests in 277.706s OK (skipped=10) 
+tests/3.13 PASS   Ran 1617 tests in 279.113s OK (skipped=10) 
+imports    PASS   every shipped module imports cleanly
+seal       PASS   run dir /tmp/local-ci.2EDElH (base /tmp), no credentials read
+
+RESULT: PASS (8 passed, 0 skipped)
+EXIT=0

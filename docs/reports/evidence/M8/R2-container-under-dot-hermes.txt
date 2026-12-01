@@ -1,0 +1,13 @@
+...F...................
+======================================================================
+FAIL: test_no_credential_store_or_docker_socket_mount (tests.test_container_spec.BoundaryTests.test_no_credential_store_or_docker_socket_mount)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/.hermes-m8-red/tests/test_container_spec.py", line 88, in test_no_credential_store_or_docker_socket_mount
+    self.assertNotIn(forbidden, joined, f"{forbidden} must not be reachable")
+AssertionError: '.hermes' unexpectedly found in 'docker --context rootless run --rm --name c --pull never --network none --read-only --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 512m --cpus 1 --tmpfs /tmp:rw,noexec,nosuid,size=256m --tmpfs /work/hermes-home:rw,nosuid,size=512m,mode=1777 --mount type=bind,src=~/repos/.hermes-m8-red/.staging/test-spec-syk4gx24/source,dst=/source,readonly --mount type=bind,src=~/repos/.hermes-m8-red/.staging/test-spec-syk4gx24/work,dst=/work --mount type=bind,src=~/repos/.hermes-m8-red/.staging/test-spec-syk4gx24/broker,dst=/run/cs,readonly --entrypoint /usr/local/bin/python3 img@sha256:deadbeef' : .hermes must not be reachable
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.005s
+
+FAILED (failures=1)

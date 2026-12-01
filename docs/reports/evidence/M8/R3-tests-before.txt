@@ -1,0 +1,37 @@
+.FFE.
+======================================================================
+ERROR: test_the_engine_reports_which_files_reached_the_lens (tests.test_truncated_coverage.TruncatedPassTests.test_the_engine_reports_which_files_reached_the_lens)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_truncated_coverage.py", line 105, in test_the_engine_reports_which_files_reached_the_lens
+    text, covered = engine.diff_text_with_coverage(Diff(files=(WIDE, END)))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'code_shipper.review.engine' has no attribute 'diff_text_with_coverage'
+
+======================================================================
+FAIL: test_a_pass_that_never_saw_a_file_cannot_clear_its_finding (tests.test_truncated_coverage.TruncatedPassTests.test_a_pass_that_never_saw_a_file_cannot_clear_its_finding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_truncated_coverage.py", line 81, in test_a_pass_that_never_saw_a_file_cannot_clear_its_finding
+    self.assertEqual(len(second.union_important), 1,
+AssertionError: 0 != 1 : a pass whose diff was cut off before this file cleared its finding anyway
+
+======================================================================
+FAIL: test_the_coverage_summary_names_the_file_it_did_not_show (tests.test_truncated_coverage.TruncatedPassTests.test_the_coverage_summary_names_the_file_it_did_not_show)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/repos/code-shipper-wave-2/tests/test_truncated_coverage.py", line 113, in test_the_coverage_summary_names_the_file_it_did_not_show
+    self.assertEqual(second.coverage["reviewed"], ["wide.py"])
+AssertionError: Lists differ: ['wide.py', 'end.py'] != ['wide.py']
+
+First list contains 1 additional elements.
+First extra element 1:
+'end.py'
+
+- ['wide.py', 'end.py']
++ ['wide.py']
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.065s
+
+FAILED (failures=2, errors=1)

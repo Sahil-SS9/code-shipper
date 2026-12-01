@@ -1,0 +1,30 @@
+Preparing worktree (detached HEAD 74ef383)
+HEAD is now at 74ef383 Make run_tests.sh report a red suite, and refuse an unsupported interpreter
+local-ci  ·  repo ~/repos/.cs-m8-g-serial-74ef383
+sealed: yes
+run dir: /tmp/local-ci.swNcyT
+
+gates
+-----
+  PASS   syntax/3.11                  every source file compiles
+  PASS   syntax/3.12                  every source file compiles
+  PASS   syntax/3.13                  every source file compiles
+  PASS   tests/3.11                   Ran 1592 tests in 276.668s OK (skipped=10) 
+  PASS   tests/3.12                   Ran 1592 tests in 281.772s OK (skipped=10) 
+  PASS   tests/3.13                   Ran 1592 tests in 278.057s OK (skipped=10) 
+  PASS   imports                      every shipped module imports cleanly
+  PASS   seal                         run dir /tmp/local-ci.swNcyT (base /tmp), no credentials read
+
+summary
+-------
+syntax/3.11 PASS   every source file compiles
+syntax/3.12 PASS   every source file compiles
+syntax/3.13 PASS   every source file compiles
+tests/3.11 PASS   Ran 1592 tests in 276.668s OK (skipped=10) 
+tests/3.12 PASS   Ran 1592 tests in 281.772s OK (skipped=10) 
+tests/3.13 PASS   Ran 1592 tests in 278.057s OK (skipped=10) 
+imports    PASS   every shipped module imports cleanly
+seal       PASS   run dir /tmp/local-ci.swNcyT (base /tmp), no credentials read
+
+RESULT: PASS (8 passed, 0 skipped)
+GATE EXIT=0 for 74ef383d41e1232bf755cf5ba36698382ccda3ce

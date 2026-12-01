@@ -1,0 +1,30 @@
+Preparing worktree (detached HEAD 321449f)
+HEAD is now at 321449f Observe mode writes no check, finished or not
+local-ci  ·  repo ~/repos/.cs-m8-g-chain-321449f
+sealed: yes
+run dir: /tmp/local-ci.6HFBhC
+
+gates
+-----
+  PASS   syntax/3.11                  every source file compiles
+  PASS   syntax/3.12                  every source file compiles
+  PASS   syntax/3.13                  every source file compiles
+  PASS   tests/3.11                   Ran 1617 tests in 274.744s OK (skipped=10) 
+  PASS   tests/3.12                   Ran 1617 tests in 272.947s OK (skipped=10) 
+  PASS   tests/3.13                   Ran 1617 tests in 277.061s OK (skipped=10) 
+  PASS   imports                      every shipped module imports cleanly
+  PASS   seal                         run dir /tmp/local-ci.6HFBhC (base /tmp), no credentials read
+
+summary
+-------
+syntax/3.11 PASS   every source file compiles
+syntax/3.12 PASS   every source file compiles
+syntax/3.13 PASS   every source file compiles
+tests/3.11 PASS   Ran 1617 tests in 274.744s OK (skipped=10) 
+tests/3.12 PASS   Ran 1617 tests in 272.947s OK (skipped=10) 
+tests/3.13 PASS   Ran 1617 tests in 277.061s OK (skipped=10) 
+imports    PASS   every shipped module imports cleanly
+seal       PASS   run dir /tmp/local-ci.6HFBhC (base /tmp), no credentials read
+
+RESULT: PASS (8 passed, 0 skipped)
+GATE EXIT=0 for 321449fbc5bbaa62d3c24cfcec5784fdbe80ed3a
