@@ -1,11 +1,11 @@
 name: code-shipper
-version: 0.1.2
+version: 0.2.0
 manifest_version: 2
 description: "Review a pull request, fix it in a contained environment, and get it ready to merge. Never approves and never merges: a human does that."
 author: Sahil Saghir
 license: MIT
 homepage: https://github.com/Sahil-SS9/code-shipper
-requires_hermes: ">=0.23.0"
+requires_hermes: ">=1.1.0"
 tags: [review, github, automation]
 provides_tools: []
 provides_hooks: []

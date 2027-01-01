@@ -15,7 +15,7 @@ publish gate) lives in the `code-shipper` command-line tool, and the plugin call
    code-shipper doctor
    ```
 
-2. Install the plugin:
+2. Install the plugin (needs Hermes 1.1.0 or newer; version 0.2.0 moved to the Hermes Python SDK):
 
    ```
    hermes plugins install code-shipper
