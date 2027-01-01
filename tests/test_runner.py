@@ -181,7 +181,8 @@ class RealContainerTests(unittest.TestCase):
             repo_root=Path(__file__).resolve().parent.parent,
         )
         # the canary is the real assertion: it ran, and it found nothing reachable
-        self.assertTrue(result.canary, "the canary did not produce a result")
+        self.assertTrue(result.canary, f"the canary did not produce a result (exit {result.returncode}): "
+                                       f"{result.stderr_tail.strip()[:300]}")
         self.assertEqual(result.canary.get("failed"), [], result.canary.get("failed"))
         self.assertGreater(result.canary.get("passed", 0), 0)
 

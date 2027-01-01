@@ -12,8 +12,32 @@ from pathlib import Path
 
 from ..budget import RunBudget
 from ..contain.runner import run_in_container
+from ..secrets import redact
 from .cancel import Cancelled, CancelToken
 from .workspace import Workspace
+
+
+class ContainedRunFailed(RuntimeError):
+    """The container, its safety check or the fixer did not run, so "nothing changed" would mislead."""
+
+
+def _why_it_did_not_run(result) -> str:
+    """One line for the receipt, or '' when the fixer ran. Receipts reach pull request comments, so the
+    home folder is shown as ~ and secret-looking text is redacted."""
+    canary = result.canary or {}
+    lines = [line.strip() for line in (result.stderr_tail or "").splitlines() if line.strip()]
+    # docker refuses on its first line and a Python traceback ends with the error.
+    detail = next((line for line in lines if line.startswith(("docker:", "container exceeded"))),
+                  lines[-1] if lines else "no error output")
+    if canary.get("failed"):
+        why = "the container safety check failed: " + ", ".join(str(name) for name in canary["failed"])
+    elif not canary:
+        why = f"the container did not run its safety check (exit {result.returncode}): {detail}"
+    elif result.returncode != 0:
+        why = f"the fixer stopped early in the container (exit {result.returncode}): {detail}"
+    else:
+        return ""
+    return redact(why.replace(str(Path.home()), "~"))[:300]
 
 
 class ContainedWorker:
@@ -83,6 +107,10 @@ class ContainedWorker:
             )
 
         budget.record_cost(None)  # local loopback model: cost unknown, recorded as unknown
+        problem = _why_it_did_not_run(result)
+        if problem:
+            # run_fix reports this as worker_failed, before the scope check can call it "no change".
+            raise ContainedRunFailed(problem)
         return {
             "changed": result.changed,
             "removed": result.removed,
