@@ -567,8 +567,9 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(receipt.push, {}, "no push may happen after a cancel")
         self.assertEqual(receipt.budget["pushes_used"], 0, "the push budget must be untouched")
 
-
     # -- a run that never happened must not read as "the fixer changed nothing" ----------------
+
+    PASSED = {"passed": 27, "failed": []}
 
     def contained_fix(self, **seen):
         """The real ContainedWorker and fix flow, with only the container itself replaced."""
@@ -593,21 +594,21 @@ class WiringTests(unittest.TestCase):
         self.assertIn("safety check failed: no docker socket", " ".join(receipt.problems))
 
     def test_a_fixer_that_stopped_early_says_why(self) -> None:
-        receipt = self.contained_fix(returncode=4, canary={"passed": 27, "failed": []},
-                                     stderr_tail="fix-run: adapter never became ready\n")
+        receipt = self.contained_fix(returncode=4, canary=self.PASSED, stderr_tail="fix-run: adapter never became ready\n")
         self.assertEqual((receipt.ok, receipt.verdict), (False, "worker_failed"))
         self.assertIn("adapter never became ready", " ".join(receipt.problems))
 
     def test_what_reaches_a_pull_request_comment_hides_the_home_folder_and_secrets(self) -> None:
+        canary = {"passed": 26, "failed": [f"absent: {Path.home()}/.ssh/id_rsa"]}
+        problems = " ".join(self.contained_fix(returncode=1, canary=canary).problems)
+        self.assertIn("absent: ~/.ssh/id_rsa", problems)
+        self.assertNotIn(str(Path.home()), problems)
         token = "ghp_" + "a1B2" * 9
-        receipt = self.contained_fix(returncode=1, canary={"passed": 26, "failed": [f"absent: {Path.home()}/.ssh/id_rsa"]})
-        self.assertIn("absent: ~/.ssh/id_rsa", " ".join(receipt.problems))
-        self.assertNotIn(str(Path.home()), " ".join(receipt.problems))
-        receipt = self.contained_fix(returncode=4, canary={"passed": 27, "failed": []}, stderr_tail=f"push rejected {token}\n")
+        receipt = self.contained_fix(returncode=4, canary=self.PASSED, stderr_tail=f"push rejected {token}\n")
         self.assertNotIn(token, " ".join(receipt.problems))
 
     def test_a_run_that_changed_nothing_still_reads_that_way(self) -> None:
-        receipt = self.contained_fix(returncode=0, canary={"passed": 27, "failed": []})
+        receipt = self.contained_fix(returncode=0, canary=self.PASSED)
         self.assertEqual((receipt.verdict, receipt.problems), ("out_of_scope", ["no change was made"]))
 
 
