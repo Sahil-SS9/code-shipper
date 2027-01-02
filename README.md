@@ -46,6 +46,9 @@ the platform doctor reports that container VERIFIED. What is measured is the con
 (twenty controls, `docs/reports/M0-ROOTLESS.md`); a contained harness run with the host inference
 broker is UNVERIFIED, so secure fixing is not yet proven. Details: `docs/tech-spec.md` §2.4, §6.1.
 
+A fix run also needs a `hermes-agent-harness:latest` image already loaded in **rootless** Docker. Nothing
+here builds or pulls it; without it the run stops with `worker_failed` and Docker's own message.
+
 ## Install
 
 Requires Python 3.11 or newer. No third-party dependencies: the runtime is the standard library only.
@@ -188,12 +191,11 @@ py -3 -m unittest discover -s tests -t . -q
 | Platform | Unit tests | A real contained fix run |
 |---|---|---|
 | Linux | **yes** — 1794 tests, 3.11 / 3.12 / 3.13, run locally | yes |
-| macOS | **last passed on CI at `ccfbefa`; untested since** | no |
-| Windows | **last passed on CI at `ccfbefa`; untested since** | no |
+| macOS | **last passed on CI at `ccfbefa`; later runs were cancelled before finishing** | no |
+| Windows | **fails on CI; not supported** | no |
 
-Read that table carefully. "Last passed on CI at `ccfbefa`" is not "passes today": no CI run has completed
-since that commit, because the account's GitHub Actions billing is blocked. Every commit after it has been
-verified on Linux only.
+Read that table carefully. "Last passed on CI at `ccfbefa`" is not "passes today". Linux is the only
+platform to rely on, and the Hermes catalogue entry lists only Linux.
 
 To get a real answer on your own machine, run one of these:
 
