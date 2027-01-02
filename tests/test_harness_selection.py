@@ -10,7 +10,9 @@ from __future__ import annotations
 import ast
 import os
 import inspect
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -26,6 +28,27 @@ from code_shipper.harness.factory import (
 )
 
 CLI = Path(__file__).resolve().parent.parent / "code_shipper" / "cli.py"
+
+
+def setUpModule() -> None:
+    """These tests are about which CLI gets chosen, not what it does. Hosted runners have neither, so
+    stand in for whichever is missing; a machine with the real one keeps using it."""
+    missing = [name for name in ("hermes", "claude") if shutil.which(name) is None]
+    if not missing:
+        return
+    folder = tempfile.mkdtemp(prefix="cs-clis-")
+    unittest.addModuleCleanup(shutil.rmtree, folder, True)
+    for name in missing:
+        # Answers --version and nothing else, so a profile's model stays unknown, as without the CLI.
+        if os.name == "nt":
+            Path(folder, f"{name}.cmd").write_text('@if "%1"=="--version" (echo stand-in) else (exit /b 1)\n')
+        else:
+            stub = Path(folder, name)
+            stub.write_text('#!/bin/sh\n[ "$1" = --version ] && echo stand-in && exit 0\nexit 1\n')
+            stub.chmod(0o755)
+    path = os.environ.get("PATH", "")
+    unittest.addModuleCleanup(os.environ.__setitem__, "PATH", path)
+    os.environ["PATH"] = folder + os.pathsep + path
 
 
 class TheFactoryIsTheOnlyConstructionSiteTests(unittest.TestCase):

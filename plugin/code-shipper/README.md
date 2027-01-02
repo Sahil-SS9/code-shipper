@@ -15,7 +15,7 @@ publish gate) lives in the `code-shipper` command-line tool, and the plugin call
    code-shipper doctor
    ```
 
-2. Install the plugin:
+2. Install the plugin (needs Hermes 1.1.0 or newer; version 0.2.0 moved to the Hermes Python SDK):
 
    ```
    hermes plugins install code-shipper
@@ -42,7 +42,8 @@ Run `/ship` with no arguments for the full list.
 
 ## What it touches
 
-- **Shell commands.** Every `/ship` runs the `code-shipper` CLI as a child process and waits for it,
+- **Shell commands.** Each `/ship` command it accepts runs the `code-shipper` CLI as a child process (help
+  and refused input run nothing) and waits for it,
   for up to 30 minutes (`fix` stops itself after 15 minutes or 3 rounds by default). The child gets a
   short allowlisted environment: `PATH`, home, locale, which Hermes install and profile to use, the
   container runtime settings and Code-Shipper's own state directory. Provider keys, tokens and Hermes's
